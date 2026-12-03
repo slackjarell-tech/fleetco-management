@@ -149,6 +149,7 @@ const NAV_GROUPS = [
     alwaysShow: true,
     icon: BookOpen,
     items: [
+      { label: 'Quick Tutorial', icon: BookOpen, path: '/portal/tutorial', alwaysShow: true },
       { label: 'Customer Manual', icon: BookOpen, path: '/portal/manual', alwaysShow: true },
     ],
   },

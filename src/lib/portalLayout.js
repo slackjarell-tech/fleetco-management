@@ -5,6 +5,7 @@ export const PORTAL_FULL_BLEED_PATHS = [
   '/portal/revan',
   '/portal/messages',
   '/portal/manual',
+  '/portal/tutorial',
 ];
 
 export function isPortalFullBleedPath(pathname) {

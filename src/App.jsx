@@ -59,6 +59,7 @@ import VehicleTCO from './pages/VehicleTCO';
 import DevFeedbackDashboard from './pages/DevFeedbackDashboard';
 import CustomerInsights from './pages/CustomerInsights';
 import CustomerManual from './pages/CustomerManual';
+import CustomerTutorial from './pages/CustomerTutorial';
 import SystemManual from './pages/SystemManual';
 import MarketingMaterials from './pages/MarketingMaterials';
 import ChangePassword from './pages/ChangePassword';
@@ -226,10 +227,12 @@ const AuthenticatedApp = () => {
           <Route path="driver-scans" element={<DriverScans />} />
           <Route path="driver-media" element={<DriverMedia />} />
           <Route path="manual" element={<CustomerManual />} />
+          <Route path="tutorial" element={<CustomerTutorial />} />
         </Route>
       </Route>
       <Route path="/fleet-owners" element={<Navigate to="/for-fleets" replace />} />
       <Route path="/manual" element={<Navigate to="/portal/manual" replace />} />
+      <Route path="/tutorial" element={<Navigate to="/portal/tutorial" replace />} />
       <Route path="/system-manual" element={<SystemManual />} />
       <Route path="/materials" element={<MarketingMaterials />} />
       <Route path="/about" element={<About />} />

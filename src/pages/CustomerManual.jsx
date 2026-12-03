@@ -926,10 +926,18 @@ export default function CustomerManual() {
           <p className="text-slate-300 text-sm leading-relaxed max-w-2xl">
             This comprehensive guide covers every module in the FleetCo portal with step-by-step instructions, compliance guidance, best practices, and tips for getting the most out of the platform. Whether you are a fleet administrator, driver, mechanic, or customer — this manual has everything you need.
           </p>
-          <div className="mt-5 flex flex-wrap gap-4 text-xs text-slate-400">
-            <span className="flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-amber-400" /> {SECTIONS.length} modules covered</span>
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-amber-400" /> Step-by-step instructions</span>
-            <span className="flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-amber-400" /> FMCSA compliance guidance included</span>
+          <div className="mt-5 flex flex-wrap gap-3 items-center">
+            <Link
+              to="/portal/tutorial"
+              className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-4 py-2 rounded-lg text-sm transition-colors print:hidden"
+            >
+              <BookOpen className="w-4 h-4" /> Visual Quick Tutorial
+            </Link>
+            <div className="flex flex-wrap gap-4 text-xs text-slate-400">
+              <span className="flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5 text-amber-400" /> {SECTIONS.length} modules covered</span>
+              <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-amber-400" /> Step-by-step instructions</span>
+              <span className="flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-amber-400" /> FMCSA compliance guidance included</span>
+            </div>
           </div>
         </div>
 
