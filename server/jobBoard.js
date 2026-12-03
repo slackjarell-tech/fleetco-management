@@ -19,10 +19,16 @@ import {
   stampEntityForCreate,
   isInternalRole,
 } from './entityScope.js';
-import { canManageCustomerTeam } from './roles.js';
+import {
+  canManageCustomerTeam,
+  canAssignCustomerRole,
+  isCustomerTeamRole,
+} from './roles.js';
 import { generateNextDriverNumber } from './entityNumbers.js';
 import { isDriverCapableUser } from './driverAccess.js';
 import { sendWelcomeSignupEmail } from './customerEmails.js';
+import { issueSetPasswordUrl } from './passwordResetRequest.js';
+import { generateSecureTempPassword } from './securePassword.js';
 import {
   JOB_CATEGORIES,
   EMPLOYMENT_TYPES,
@@ -33,6 +39,9 @@ import {
   jobCategoryLabel,
 } from './jobBoardTypes.js';
 import { enrollApplicantInAutopilot, notifyHiringTeam } from './jobApplicantAutopilot.js';
+import { consumeRateLimit } from './rateLimit.js';
+
+const PRIVILEGED_ROLES = new Set(['owner', 'executive', 'fleet_manager', 'fleet_coordinator']);
 
 const APP_URL = process.env.PUBLIC_APP_URL || 'https://fleetcomanagement.org';
 
@@ -185,6 +194,19 @@ export function registerJobBoardRoutes(app, requireAuth) {
 
   app.post('/api/public/jobs/:slug/apply', async (req, res) => {
     try {
+      const socketIp = String(req.socket?.remoteAddress || 'unknown');
+      const emailHint = String(req.body?.email || '').trim().toLowerCase();
+      const ipLimit = consumeRateLimit('job-apply-ip', socketIp, { limit: 8, windowMs: 60 * 60 * 1000 });
+      if (!ipLimit.ok) {
+        return res.status(429).json({ error: 'Too many applications from this network. Try again later.' });
+      }
+      if (emailHint) {
+        const emailLimit = consumeRateLimit('job-apply-email', emailHint, { limit: 5, windowMs: 60 * 60 * 1000 });
+        if (!emailLimit.ok) {
+          return res.status(429).json({ error: 'Too many applications for this email. Try again later.' });
+        }
+      }
+
       const job = listEntities('JobPosting').find((j) => j.slug === req.params.slug);
       if (!job || job.status !== 'open') {
         return res.status(404).json({ error: 'Job not found or no longer accepting applications' });
@@ -394,13 +416,33 @@ export function registerJobBoardRoutes(app, requireAuth) {
 
     const job = getEntity('JobPosting', appRecord.job_posting_id);
     const customerId = appRecord.customer_id || job?.customer_id || req.user.customer_id;
-    const { role = 'driver', send_welcome_email = true } = req.body || {};
+    const { role: requestedRole = 'driver', send_welcome_email = true } = req.body || {};
+    const role = String(requestedRole || 'driver').trim();
+
+    // Mirror User create/PATCH: privileged staff roles are owner-only.
+    if (PRIVILEGED_ROLES.has(role) || role === 'owner') {
+      if (req.user.role !== 'owner') {
+        return res.status(403).json({ error: 'Only the owner can assign privileged staff roles' });
+      }
+    } else if (canManageCustomerTeam(req.user.role) && !isInternalRole(req.user.role)) {
+      if (!isCustomerTeamRole(role) || !canAssignCustomerRole(req.user.role, role)) {
+        return res.status(403).json({ error: 'Forbidden role for hiring' });
+      }
+      if (customerId && req.user.customer_id && customerId !== req.user.customer_id) {
+        return res.status(403).json({ error: 'You can only hire into your own organization' });
+      }
+    } else if (!isInternalRole(req.user.role) && req.user.role !== 'owner') {
+      return res.status(403).json({ error: 'Forbidden role' });
+    } else if (!isCustomerTeamRole(role) && role !== 'tech') {
+      return res.status(403).json({ error: 'Invalid hire role' });
+    }
 
     if (findUserByEmail(appRecord.email)) {
       return res.status(409).json({ error: 'A portal user with this email already exists' });
     }
 
-    const tempPassword = req.body.temp_password || `Hire${Math.random().toString(36).slice(2, 8)}!`;
+    // Always mint a strong password server-side — never accept or email plaintext temps.
+    const tempPassword = generateSecureTempPassword();
     const hash = bcrypt.hashSync(tempPassword, 10);
     let employeeNumber = null;
     if (isDriverCapableUser({ role, customer_id: customerId })) {
@@ -427,20 +469,22 @@ export function registerJobBoardRoutes(app, requireAuth) {
     let welcomeEmail = null;
     if (send_welcome_email) {
       const company = customerId ? getEntity('Customer', customerId) : null;
+      const setPasswordUrl = issueSetPasswordUrl(appRecord.email);
       welcomeEmail = await sendWelcomeSignupEmail({
         to: appRecord.email,
         companyName: company?.company_name || 'Your fleet',
         contactName: appRecord.name,
-        tempPassword,
+        setPasswordUrl,
       });
     }
 
     res.json({
       success: true,
       user,
-      temp_password: tempPassword,
       welcomeEmail,
-      message: `Hired ${appRecord.name} — driver account created.`,
+      message: welcomeEmail?.success
+        ? `Hired ${appRecord.name} — account created and a set-password email was sent.`
+        : `Hired ${appRecord.name} — account created. Send a password-reset link if email was not delivered.`,
     });
   });
 }

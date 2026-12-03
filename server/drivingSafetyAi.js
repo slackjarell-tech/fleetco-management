@@ -89,13 +89,10 @@ Speed: ${Math.round(speed || 0)} mph.
 Return ONLY a JSON array (no markdown). Each item: {"type":"lane_departure|lane_split|tailgating|harsh_braking|other","severity":"low|medium|high|critical","confidence":0.0-1.0,"description":"brief reason"}.
 If nothing concerning, return [].`;
 
-  const cabinPrompt = `You are FleetCo Safety AI analyzing an IN-CABIN driver camera frame.
-Detect: distraction (looking away), drowsiness, phone use, impaired signs, no seatbelt visible.
-Speed: ${Math.round(speed || 0)} mph.
-Return ONLY a JSON array (no markdown). Each item: {"type":"distraction|drowsiness|phone_use|impaired|no_seatbelt|other","severity":"low|medium|high|critical","confidence":0.0-1.0,"description":"brief reason"}.
-If driver appears alert and safe, return [].`;
-
-  const prompt = cameraFacing === 'cabin' ? cabinPrompt : roadPrompt;
+  // Cabin / driver-facing frames must never reach this function (caller gates them).
+  if (cameraFacing === 'cabin' || cameraFacing === 'driver') {
+    return { events: [], model };
+  }
 
   const res = await fetch(url, {
     method: 'POST',
@@ -104,7 +101,7 @@ If driver appears alert and safe, return [].`;
       contents: [{
         role: 'user',
         parts: [
-          { text: prompt },
+          { text: roadPrompt },
           { inline_data: { mime_type: mime, data: imageBase64 } },
         ],
       }],
@@ -123,15 +120,22 @@ If driver appears alert and safe, return [].`;
 
 /**
  * Analyze a dashcam frame asynchronously. Creates DrivingSafetyEvent records.
- * Skips if Safety AI disabled or no vision provider configured.
+ * Never sends in-cabin / driver-facing frames to third-party vision APIs.
+ * Road frames require explicit customer opt-in (driver_safety_ai_enabled === true).
  */
 export function analyzeDashcamFrameAsync(frame, session, options = {}) {
   if (!frame?.image_url || !session) return;
 
+  const cameraFacing = frame.camera_facing || 'road';
+  // Privacy: driver/cabin imagery stays on FleetCo — never forwarded to Gemini.
+  if (cameraFacing === 'cabin' || cameraFacing === 'driver') return;
+
   const customerId = session.customer_id || frame.customer_id;
   if (!options.force && customerId) {
     const customer = getEntity('Customer', customerId);
-    if (customer && customer.driver_safety_ai_enabled === false) return;
+    if (!customer || customer.driver_safety_ai_enabled !== true) return;
+  } else if (!options.force && !customerId) {
+    return;
   }
 
   if (!geminiApiKey()) return;
@@ -144,10 +148,9 @@ export function analyzeDashcamFrameAsync(frame, session, options = {}) {
       const { events, model } = await analyzeWithGemini({
         imageBase64: encoded.data,
         mime: encoded.mime,
-        cameraFacing: frame.camera_facing || 'road',
+        cameraFacing: 'road',
         speed: frame.speed,
       });
-
       const ctx = {
         sessionId: session.id,
         driverId: session.driver_id,

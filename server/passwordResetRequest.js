@@ -1,7 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { findUserByEmail, findUserById } from './db.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'fleet-pulse-dev-secret-change-in-production';
+import { getJwtSecret } from './jwtSecret.js';
 
 function appOrigin() {
   return (process.env.APP_ORIGIN || process.env.PUBLIC_APP_URL || 'https://fleetcomanagement.org').replace(/\/$/, '');
@@ -21,6 +20,14 @@ export function resolvePortalLoginEmailForCustomer(customer) {
     return String(customer.email).trim().toLowerCase();
   }
   return null;
+}
+
+/** One-time set/reset password link — never email the plaintext password. */
+export function issueSetPasswordUrl(rawEmail, { expiresIn = '48h' } = {}) {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  if (!email) return null;
+  const token = jwt.sign({ email, type: 'reset' }, getJwtSecret(), { expiresIn });
+  return `${appOrigin()}/reset-password?token=${encodeURIComponent(token)}`;
 }
 
 /**
@@ -49,9 +56,8 @@ export async function deliverPasswordReset(rawEmail) {
     };
   }
 
-  const token = jwt.sign({ email: user.email, type: 'reset' }, JWT_SECRET, { expiresIn: '1h' });
-  const resetUrl = `${appOrigin()}/reset-password?token=${encodeURIComponent(token)}`;
-  console.log(`[password reset for ${user.email}]: ${resetUrl}`);
+  const resetUrl = issueSetPasswordUrl(user.email, { expiresIn: '1h' });
+  console.log(`[password reset] token issued for ${user.email} (link not logged)`);
 
   try {
     const { sendPasswordResetEmail } = await import('./passwordResetEmails.js');
@@ -62,7 +68,7 @@ export async function deliverPasswordReset(rawEmail) {
     });
 
     if (emailResult.skipped) {
-      console.warn('[password reset] Email not sent — RESEND_API_KEY not configured. Use the link above manually.');
+      console.warn('[password reset] Email not sent — RESEND_API_KEY not configured.');
       return {
         ok: true,
         email: user.email,
@@ -70,7 +76,7 @@ export async function deliverPasswordReset(rawEmail) {
         emailSent: false,
         skipped: true,
         message:
-          `Reset link generated for ${user.email}, but email was not sent (RESEND_API_KEY not configured on the server). Copy the link from server logs.`,
+          `Reset link generated for ${user.email}, but email was not sent (RESEND_API_KEY not configured on the server).`,
       };
     }
     if (!emailResult.success) {

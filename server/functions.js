@@ -58,6 +58,14 @@ import { isDriverCapableUser, ensureDriverNumber } from './driverAccess.js';
 import { stampCustomerNumber } from './entityNumbers.js';
 import { isBrokerAccount } from './brokerAccounts.js';
 import { isDualCameraEnabledForCustomer } from './driverMediaAccess.js';
+import { issueSetPasswordUrl } from './passwordResetRequest.js';
+import { generateSecureTempPassword } from './securePassword.js';
+import {
+  assertNotDemotingMasterOwner,
+  isMasterOwnerEmail,
+  MASTER_OWNER_EMAIL,
+  ownerSidebarModules,
+} from './ownerAccess.js';
 
 const SIM_ROUTES = [
   { name: 'I-80 Westbound', id: 'sim_driver_01', userName: '👤 Mike R. (Sim)', steps: [
@@ -86,6 +94,13 @@ const SIM_ROUTES = [
 ];
 
 export async function invokeFunction(name, body, user, ctx = null) {
+  // All function invocations require a signed-in user (route also uses requireAuth).
+  if (!user) {
+    const err = new Error('Unauthorized');
+    err.status = 401;
+    throw err;
+  }
+
   switch (name) {
     case 'decodeVin':
       return decodeVin(body);
@@ -264,36 +279,28 @@ export async function invokeFunction(name, body, user, ctx = null) {
     case 'createDomainEmail':
       return createDomainEmail(body, user);
     case 'simulateDrivers':
-      return simulateDrivers(body);
+      return simulateDrivers(body, user);
     case 'predictFuelPrices':
       return predictFuelPrices();
     case 'createCheckout':
       return createCheckout(body, user);
     case 'sendNotification':
-      return sendNotification(body);
+      return sendNotification(body, user);
     case 'getEmailConfig':
       return getEmailConfig(user);
     case 'testEmailConfig':
       return testEmailConfig(body, user);
-    case 'sendSystemEmail': {
-      const { sendEmail } = await import('./email.js');
-      const { to, subject, html, text } = body;
-      if (!to || !subject) throw new Error('to and subject are required');
-      return sendEmail({ to, subject, html, text });
-    }
+    case 'sendSystemEmail':
     case 'sendMaterials': {
-      const { sendEmail, fileAttachment } = await import('./email.js');
-      const { to, subject, html, attachmentPaths = [] } = body;
-      if (!to) throw new Error('to is required');
-      const attachments = attachmentPaths.map((p) => fileAttachment(p));
-      return sendEmail({
-        to,
-        subject: subject || 'FleetCo Marketing Materials',
-        html: html || '<p>Your FleetCo materials are attached.</p>',
-        attachments,
-      });
+      // Disabled: previously allowed arbitrary email / server-file exfiltration.
+      const err = new Error(`${name} is disabled`);
+      err.status = 403;
+      throw err;
     }
     case 'notifyDvirReview':
+      if (!['owner', 'executive', 'fleet_manager', 'fleet_coordinator'].includes(user.role)) {
+        throw new Error('FleetCo staff required');
+      }
       console.log('[dvir review]', body);
       return { success: true };
     case 'refreshFuelPrices':
@@ -311,15 +318,10 @@ export async function invokeFunction(name, body, user, ctx = null) {
       }
       return runPortalTabAuditAndEmail(body);
     }
-    case 'purgeDemoOperationalData': {
-      if (!user || !['owner', 'executive'].includes(user.role)) throw new Error('Owner or executive access required');
-      const { purgeDemoOperationalData } = await import('./purgeDemoOperationalData.js');
-      return { success: true, ...(purgeDemoOperationalData() || {}) };
-    }
     case 'seedDemoData': {
       if (!user || !['owner', 'executive'].includes(user.role)) throw new Error('Owner or executive access required');
       if (process.env.PURGE_DEMO_OPERATIONAL_DATA === 'true' && body?.force !== true) {
-        throw new Error('Demo seeding is disabled while PURGE_DEMO_OPERATIONAL_DATA=true (pass force: true only if intentional)');
+        throw new Error('Demo seeding is disabled while PURGE_DEMO_OPERATIONAL_DATA=true (pass force: true only if you intentionally want demo data back)');
       }
       const { seedDemoData, getDemoSeedSummary, getDemoDriverLogins } = await import('./seedDemo.js');
       const result = seedDemoData(body);
@@ -567,14 +569,67 @@ async function submitInquiry(body) {
 }
 
 function upgradeUserRole(body, user) {
-  if (!user) throw new Error('Unauthorized');
+  if (!user) {
+    const err = new Error('Unauthorized');
+    err.status = 401;
+    throw err;
+  }
+  if (!['owner', 'executive'].includes(user.role)) {
+    const err = new Error('Only owner or executive can change roles');
+    err.status = 403;
+    throw err;
+  }
+
   const { email, role, customer_id, employee_number } = body;
   if (!email || !role) throw new Error('Email and role are required');
+  if (role === 'owner' && user.role !== 'owner') {
+    const err = new Error('Only the owner can assign the owner role');
+    err.status = 403;
+    throw err;
+  }
+
+  const allowedRoles = new Set([
+    'executive',
+    'fleet_manager',
+    'fleet_coordinator',
+    'tech',
+    ...CUSTOMER_TEAM_ROLES,
+    CUSTOMER_LEGACY_ROLE,
+  ]);
+  if (user.role === 'owner') allowedRoles.add('owner');
+  if (!allowedRoles.has(role)) {
+    const err = new Error(`Invalid or forbidden role: ${role}`);
+    err.status = 403;
+    throw err;
+  }
+
   const target = findUserByEmail(email);
   if (!target) throw new Error('User not found');
+  if (isMasterOwnerEmail(target.email) || target.role === 'owner') {
+    if (user.role !== 'owner' || !isMasterOwnerEmail(user.email)) {
+      const err = new Error('Cannot modify the master owner account');
+      err.status = 403;
+      throw err;
+    }
+  }
+
   const updateData = { role };
-  if (customer_id) updateData.customer_id = customer_id;
+  if (customer_id !== undefined) {
+    if (!isFleetCoInternal(user.role) && user.role !== 'owner') {
+      const err = new Error('Forbidden');
+      err.status = 403;
+      throw err;
+    }
+    updateData.customer_id = customer_id || null;
+  }
   if (employee_number) updateData.employee_number = employee_number;
+  assertNotDemotingMasterOwner(target, updateData);
+  if (isMasterOwnerEmail(target.email)) {
+    updateData.role = 'owner';
+    updateData.customer_id = null;
+    updateData.sidebar_modules = ownerSidebarModules();
+    updateData.email = MASTER_OWNER_EMAIL;
+  }
   updateUser(target.id, updateData);
   if (customer_id) {
     updateEntity('Customer', customer_id, { user_id: target.id });
@@ -615,7 +670,7 @@ function provisionInternalPortalUser({ email, tempPassword, role, employeeNumber
 
   createEntity('PendingAccount', {
     email: normalizedEmail,
-    temp_password: tempPassword,
+    temp_password_hash: bcrypt.hashSync(tempPassword, 10),
     role,
     customer_id: null,
     activated: false,
@@ -714,6 +769,32 @@ async function createUserAccount(body, user) {
       ...profileFields,
     });
   } else {
+    // Never take over privileged / other-tenant accounts via email match.
+    if (existing.role === 'owner' || existing.role === 'executive') {
+      throw new Error('An account with this email already exists');
+    }
+    if (isFleetCoInternal(existing.role) && !canCreateFleetCoEmployees(user.role)) {
+      throw new Error('An account with this email already exists');
+    }
+    if (
+      existing.customer_id
+      && effectiveCustomerId
+      && existing.customer_id !== effectiveCustomerId
+    ) {
+      throw new Error('An account with this email already exists for another organization');
+    }
+    if (
+      canManageCustomerTeam(user.role)
+      && !isFleetCoInternal(user.role)
+      && user.role !== 'owner'
+    ) {
+      if (!existing.customer_id || existing.customer_id !== user.customer_id) {
+        throw new Error('An account with this email already exists');
+      }
+      if (!canAssignCustomerRole(user.role, role) || !customerRoles.includes(role)) {
+        throw new Error(`You cannot assign the ${role} role`);
+      }
+    }
     if (employeeNumber && isDriverNumberTaken(employeeNumber, existing.id)) {
       throw new Error(`Driver number ${employeeNumber} is already assigned`);
     }
@@ -740,7 +821,7 @@ async function createUserAccount(body, user) {
 
   createEntity('PendingAccount', {
     email: normalizedEmail,
-    temp_password: tempPassword,
+    temp_password_hash: bcrypt.hashSync(tempPassword, 10),
     role,
     customer_id: effectiveCustomerId,
     user_id: portalUser?.id || null,
@@ -763,7 +844,7 @@ async function createUserAccount(body, user) {
         to: normalizedEmail,
         companyName: customer.company_name,
         contactName: fullName || customer.contact_name,
-        tempPassword,
+        setPasswordUrl: issueSetPasswordUrl(normalizedEmail),
         notificationPrefs: getCustomerNotificationPrefs(customer),
       });
     }
@@ -771,7 +852,7 @@ async function createUserAccount(body, user) {
 
   let emailNote = '';
   if (welcomeEmail?.success) {
-    emailNote = ' Welcome email sent.';
+    emailNote = ' Welcome email sent with a set-password link.';
   } else if (welcomeEmail?.skipped) {
     emailNote = ' (Welcome email skipped — RESEND_API_KEY not configured on server.)';
   } else if (welcomeEmail?.error) {
@@ -784,7 +865,7 @@ async function createUserAccount(body, user) {
     user_id: portalUser?.id,
     employee_number: portalUser?.employee_number || employeeNumber || null,
     welcomeEmail,
-    message: `${normalizedEmail} account created. They can sign in with the temporary password and will be asked to set a new password on first login.${emailNote}`,
+    message: `${normalizedEmail} account created. They set their password via the secure email link (password is never emailed).${emailNote}`,
   };
 }
 
@@ -965,11 +1046,11 @@ async function provisionCustomer(body, user) {
       to: portalEmail,
       companyName: customerData.company_name,
       contactName: customerData.contact_name,
-      tempPassword,
+      setPasswordUrl: issueSetPasswordUrl(portalEmail),
       notificationPrefs,
     });
     if (welcomeEmail.success) {
-      loginMessage += ' Welcome email sent.';
+      loginMessage += ' Set-password email sent.';
     } else if (welcomeEmail.skipped) {
       loginMessage += ' (Welcome email skipped — RESEND_API_KEY not configured on server.)';
     } else if (welcomeEmail.error) {
@@ -998,7 +1079,7 @@ async function sendCustomerTestLogin(body, user) {
   if (!customer) throw new Error('Customer not found');
   if (!customer.email) throw new Error('Customer has no email on file');
 
-  const tempPassword = providedPassword || `Fleet${Math.random().toString(36).slice(2, 8)}!`;
+  const tempPassword = providedPassword || generateSecureTempPassword();
   const email = customer.email.trim().toLowerCase();
 
   await createUserAccount(
@@ -1021,25 +1102,20 @@ async function sendCustomerTestLogin(body, user) {
   });
 
   const loginUrl = process.env.PUBLIC_APP_URL || 'https://fleetcomanagement.org/login';
-  const credentialText = [
-    'Welcome to FleetCo Management!',
-    '',
-    `Company: ${customer.company_name}`,
-    `Portal: ${loginUrl}`,
-    `Email: ${email}`,
-    `Temporary password: ${tempPassword}`,
-    '',
-    'Please sign in and change your password after your first login.',
-    'From there you can add drivers and team members under Customers & Team → My Team.',
-  ].join('\n');
-
+  // Never persist plaintext passwords in Messages — only email / one-time staff response.
   const message = createEntity('Message', {
     conversation_id: `customer_${customer.id}`,
     sender_id: user.id,
     sender_name: user.full_name || user.email,
     sender_role: user.role,
     customer_id: customer.id,
-    text: credentialText,
+    text: [
+      'FleetCo portal access was reset.',
+      `Company: ${customer.company_name}`,
+      `Portal: ${loginUrl}`,
+      `Email: ${email}`,
+      'A temporary password was sent by email (not stored in this thread).',
+    ].join('\n'),
   });
 
   console.log(`[test login] ${email} for ${customer.company_name} by ${user.email}`);
@@ -1051,13 +1127,13 @@ async function sendCustomerTestLogin(body, user) {
     bcc,
     companyName: customer.company_name,
     contactName: customer.contact_name,
-    tempPassword,
+    setPasswordUrl: issueSetPasswordUrl(email),
     notificationPrefs,
   });
 
   let emailNote = '';
   if (welcomeEmail.success) {
-    emailNote = ' Welcome email sent to the customer.';
+    emailNote = ' Set-password email sent to the customer.';
   } else if (welcomeEmail.skipped) {
     emailNote = ' (Welcome email skipped — RESEND_API_KEY not configured on server.)';
   } else if (welcomeEmail.error) {
@@ -1067,12 +1143,10 @@ async function sendCustomerTestLogin(body, user) {
   return {
     success: true,
     email,
-    tempPassword,
     loginUrl,
     messageId: message.id,
     welcomeEmail,
-    message: `Test login ready for ${customer.contact_name || customer.company_name}. Credentials saved to customer messages.${emailNote}`,
-    credentialsText: credentialText,
+    message: `Test login ready for ${customer.contact_name || customer.company_name}. Set-password link delivered by email (password never emailed).${emailNote}`,
   };
 }
 
@@ -1090,29 +1164,10 @@ async function sendCustomerWelcomeEmail(body, user) {
   if (!customer.email) throw new Error('Customer has no email on file');
 
   const portalEmail = customer.email.trim().toLowerCase();
+  // Plaintext temps are never persisted or emailed — mint a strong hash-only password, then send a set-password link.
   let tempPassword = providedPassword;
-
-  const pending = filterEntities('PendingAccount', { email: portalEmail, activated: false }, null, 1)[0]
-    || filterEntities('PendingAccount', { email: portalEmail }, null, 1)[0];
-
-  if (!tempPassword && pending?.temp_password && !resetPassword) {
-    tempPassword = pending.temp_password;
-  }
-
-  if (!tempPassword || resetPassword) {
-    tempPassword = tempPassword || `Fleet${Math.random().toString(36).slice(2, 8)}!`;
-    await createUserAccount(
-      {
-        email: portalEmail,
-        tempPassword,
-        role: 'customer_owner',
-        customerId: customer.id,
-        fullName: customer.contact_name || customer.company_name,
-        sendWelcomeEmail: false,
-      },
-      user
-    );
-  } else if (!findUserByEmail(portalEmail)) {
+  if (!tempPassword || resetPassword || !findUserByEmail(portalEmail)) {
+    tempPassword = providedPassword || generateSecureTempPassword();
     await createUserAccount(
       {
         email: portalEmail,
@@ -1139,13 +1194,13 @@ async function sendCustomerWelcomeEmail(body, user) {
     bcc,
     companyName: customer.company_name,
     contactName: customer.contact_name,
-    tempPassword,
+    setPasswordUrl: issueSetPasswordUrl(portalEmail),
     notificationPrefs,
   });
 
   let message = `Welcome email processed for ${customer.company_name}.`;
   if (welcomeEmail.success) {
-    message = `Welcome email sent to ${portalEmail} with login credentials.`;
+    message = `Welcome email sent to ${portalEmail} with a set-password link (password never emailed).`;
   } else if (welcomeEmail.skipped) {
     message += ' (Email skipped — RESEND_API_KEY not configured on server.)';
   } else if (welcomeEmail.error) {
@@ -1155,7 +1210,6 @@ async function sendCustomerWelcomeEmail(body, user) {
   return {
     success: true,
     email: portalEmail,
-    tempPassword,
     welcomeEmail,
     message,
   };
@@ -1185,7 +1239,10 @@ function updateCustomerNotificationPrefs(body, user) {
   return { success: true, notification_prefs: prefs };
 }
 
-async function sendNotification(body) {
+async function sendNotification(body, user) {
+  if (!user || !['owner', 'executive', 'fleet_manager', 'fleet_coordinator'].includes(user.role)) {
+    throw new Error('Sign-in as FleetCo staff is required to send notifications');
+  }
   const { type, entityId } = body;
   const prefKey = NOTIFICATION_TYPE_TO_PREF[type];
   const { sendEmail } = await import('./email.js');
@@ -1546,7 +1603,10 @@ function stopDashcamSession(_body, user) {
   throw new Error('Photo dashcam is disabled — use live dashcam streaming only.');
 }
 
-function simulateDrivers(body) {
+function simulateDrivers(body, user) {
+  if (!user || !['owner', 'executive'].includes(user.role)) {
+    throw new Error('Only owner or executive can run driver simulation');
+  }
   const action = body.action || 'step';
   if (action === 'reset') {
     const existing = listEntities('DriverLocation', '-timestamp', 500);
