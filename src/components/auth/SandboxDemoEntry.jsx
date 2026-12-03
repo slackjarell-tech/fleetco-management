@@ -1,38 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { completeSandboxEnter } from '@/components/auth/PortalLoginForm';
 import { SANDBOX_DEMO_ACCOUNTS } from '@/lib/sandboxDemoAccounts';
 
 /**
- * One-click sandbox entry — calls server sandbox-enter (no passwords in the bundle).
- * Shown only when public_settings.sandbox_demo is true.
+ * Always-on private-demo one-click entry (no password UI).
+ * Calls /api/auth/sandbox-enter — passwords never touch the browser.
  */
 export default function SandboxDemoEntry({
   tone = 'light',
-  roles = ['property_manager', 'tenant', 'tech'],
-  heading = 'Open a demo portal',
+  roles = ['tenant', 'property_manager'],
+  heading = '',
   className = '',
 }) {
-  const [enabled, setEnabled] = useState(false);
   const [loadingRole, setLoadingRole] = useState(null);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/public-settings')
-      .then((r) => r.json())
-      .then((data) => {
-        if (!cancelled) setEnabled(Boolean(data?.public_settings?.sandbox_demo));
-      })
-      .catch(() => {
-        if (!cancelled) setEnabled(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!enabled) return null;
 
   const isDark = tone === 'dark';
 
@@ -44,7 +26,7 @@ export default function SandboxDemoEntry({
     try {
       await completeSandboxEnter(account.role, { driverMode: account.driverMode });
     } catch (err) {
-      setError(err?.data?.error || err?.message || 'Could not start the demo session.');
+      setError(err?.data?.error || err?.message || 'Could not open the demo portal. Retry in a moment.');
       setLoadingRole(null);
     }
   };
@@ -78,10 +60,10 @@ export default function SandboxDemoEntry({
               onClick={() => enter(key)}
               className={`inline-flex items-center justify-center gap-2 font-semibold px-6 py-3.5 rounded-full transition-colors disabled:opacity-60 ${
                 isDark
-                  ? key === 'property_manager'
+                  ? key === 'tenant'
                     ? 'bg-[var(--gj-glow)] hover:bg-white text-[var(--gj-ink)]'
                     : 'border-2 border-white/70 hover:border-white hover:bg-white/10 text-white'
-                  : key === 'property_manager'
+                  : key === 'tenant'
                     ? 'bg-[var(--gj-forest)] hover:bg-[var(--gj-ink)] text-[#f4f7f4]'
                     : 'border border-[var(--gj-ink)]/20 hover:border-[var(--gj-brass)] text-[var(--gj-ink)] bg-white'
               }`}

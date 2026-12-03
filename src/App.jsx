@@ -109,10 +109,10 @@ const AuthenticatedApp = () => {
       <Route path="/login" element={<Login />} />
       <Route path="/login/driver" element={<Navigate to="/driver/login" replace />} />
       <Route path="/driver/login" element={<DriverLogin />} />
-      <Route path="/register" element={<Navigate to="/contact" replace />} />
-      <Route path="/broker-signup" element={<Navigate to="/contact" replace />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/register" element={<Navigate to="/" replace />} />
+      <Route path="/broker-signup" element={<Navigate to="/" replace />} />
+      <Route path="/forgot-password" element={<Navigate to="/" replace />} />
+      <Route path="/reset-password" element={<Navigate to="/" replace />} />
 
       {/* FleetCo Driver mobile app — iOS / Android + mobile web */}
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/driver/login" replace />} />}>

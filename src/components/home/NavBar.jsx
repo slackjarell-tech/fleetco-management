@@ -75,7 +75,7 @@ export default function NavBar() {
                   : 'text-sm font-semibold text-[var(--gj-sage)] hover:text-[var(--gj-ink)] transition-colors'
               }
             >
-              Residents
+              Tenant
             </Link>
             <Link
               to="/login"
@@ -85,7 +85,7 @@ export default function NavBar() {
                   : 'bg-[var(--gj-ink)] text-[var(--gj-mist)] hover:bg-[var(--gj-forest)]'
               }`}
             >
-              Staff
+              Landlord
             </Link>
           </div>
 
@@ -124,14 +124,14 @@ export default function NavBar() {
             ),
           )}
           <Link to="/driver/login" className="block text-[var(--gj-sage)] text-sm font-semibold py-2.5" onClick={() => setOpen(false)}>
-            Resident portal
+            Tenant portal
           </Link>
           <Link
             to="/login"
             className="block w-full text-center bg-[var(--gj-ink)] text-[var(--gj-mist)] font-semibold text-sm px-4 py-3 rounded-full mt-2"
             onClick={() => setOpen(false)}
           >
-            Staff portal
+            Landlord portal
           </Link>
         </div>
       )}
