@@ -327,64 +327,6 @@ app.use(authMiddleware);
 
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
-/**
- * Explicit GJ Rentals sandbox gate for passwordless temp demos.
- * Requires ALLOW_DEMO_LOGIN + GJ_RENTALS_SANDBOX + PRODUCT_BRAND=gj-rentals —
- * never enabled by a generic production start alone.
- */
-function demoSandboxEnabled() {
-  return (
-    process.env.ALLOW_DEMO_LOGIN === 'true'
-    && process.env.GJ_RENTALS_SANDBOX === 'true'
-    && process.env.PRODUCT_BRAND === 'gj-rentals'
-  );
-}
-
-app.post('/api/auth/demo-login', async (req, res) => {
-  if (!demoSandboxEnabled()) {
-    return res.status(403).json({ error: 'Demo login is only available in the GJ Rentals sandbox.' });
-  }
-  const roleKey = String(req.body?.role || '').trim().toLowerCase();
-  const DEMO_ROLES = {
-    property_manager: 'landlord@gmail.com',
-    tenant: 'tenant@gmail.com',
-  };
-  const email = DEMO_ROLES[roleKey];
-  if (!email) {
-    return res.status(400).json({ error: 'Use role "property_manager" or "tenant".' });
-  }
-  const socketIp = String(req.socket?.remoteAddress || 'unknown');
-  const ipLimit = consumeRateLimit('demo-login-ip', socketIp, { limit: 30, windowMs: 15 * 60 * 1000 });
-  if (!ipLimit.ok) {
-    res.set('Retry-After', String(ipLimit.retryAfterSec || 60));
-    return res.status(429).json({ error: 'Too many demo login attempts. Try again later.' });
-  }
-
-  try {
-    const { ensureGjRentalsDemo } = await import('./seedGjRentals.js');
-    ensureGjRentalsDemo();
-    const row = getUserRowByEmail(email);
-    if (!row) {
-      return res.status(503).json({ error: 'Demo account is not ready yet. Retry in a moment.' });
-    }
-    if (row.status === 'suspended') {
-      return res.status(403).json({ error: 'This demo account is suspended.' });
-    }
-    const user = findUserById(row.id);
-    const token = signToken(user.id);
-    return res.json({
-      access_token: token,
-      user,
-      must_change_password: false,
-      demo_role: roleKey,
-      email,
-    });
-  } catch (err) {
-    console.error('[demo-login]', err);
-    return res.status(500).json({ error: 'Could not start demo login.' });
-  }
-});
-
 app.post('/api/auth/login', (req, res) => {
   const email = (req.body.email || '').trim().toLowerCase();
   const { password } = req.body;

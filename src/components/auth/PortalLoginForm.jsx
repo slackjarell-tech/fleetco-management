@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/apiClient';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,11 @@ import { Label } from '@/components/ui/label';
 import { Mail, Lock, Loader2, Eye, EyeOff } from 'lucide-react';
 import { isDriverAppContext, isNativeApp } from '@/lib/platform';
 import { canAccessDriverApp } from '@/lib/driverAccess';
+
+const DEMO_EMAILS = {
+  property_manager: 'landlord@gmail.com',
+  tenant: 'tenant@gmail.com',
+};
 
 export function resolveLoginDestination(result, { driverMode = false } = {}) {
   const canDrive = canAccessDriverApp(result?.user);
@@ -27,33 +32,23 @@ export async function completePortalLogin(email, password, options = {}) {
   return result;
 }
 
-export async function completeDemoLogin(role, options = {}) {
-  const result = await api.auth.demoLogin(role);
-  window.location.href = resolveLoginDestination(result, options);
-  return result;
-}
-
 export default function PortalLoginForm({
   variant = 'dark',
   compact = false,
   showForgotLink = true,
   submitLabel = 'Sign In to Portal',
   driverMode = false,
-  /** When set, shows a one-click sandbox demo button (`property_manager` | `tenant`). */
+  /** When set, shows a helper that fills the sandbox demo email (`property_manager` | `tenant`). */
   demoRole = null,
-  demoLabel = 'Try temp demo login',
+  demoLabel = 'Use demo email',
   onSuccess,
 }) {
-  const [email, setEmail] = useState(
-    demoRole === 'property_manager' ? 'landlord@gmail.com'
-      : demoRole === 'tenant' ? 'tenant@gmail.com'
-        : '',
-  );
+  const passwordRef = useRef(null);
+  const [email, setEmail] = useState(DEMO_EMAILS[demoRole] || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
 
   const isDark = variant === 'dark';
   const isHero = variant === 'hero';
@@ -80,17 +75,26 @@ export default function PortalLoginForm({
     }
   };
 
-  const handleDemoLogin = async () => {
+  /** Fills the demo email, then signs in through normal password auth (never passwordless). */
+  const handleFillDemoEmail = async () => {
     if (!demoRole) return;
+    const demoEmail = DEMO_EMAILS[demoRole];
+    if (!demoEmail) return;
+    setEmail(demoEmail);
     setError('');
-    setDemoLoading(true);
+    if (!password.trim()) {
+      passwordRef.current?.focus();
+      setError('Demo email filled — enter the sandbox password, then sign in.');
+      return;
+    }
+    setLoading(true);
     try {
-      const result = await completeDemoLogin(demoRole, { driverMode });
+      const result = await completePortalLogin(demoEmail, password, { driverMode });
       onSuccess?.(result);
     } catch (err) {
-      setError(err?.data?.error || err?.message || 'Demo login is unavailable right now.');
+      setError(err?.data?.error || err?.message || 'Invalid email or password.');
     } finally {
-      setDemoLoading(false);
+      setLoading(false);
     }
   };
 
@@ -104,7 +108,7 @@ export default function PortalLoginForm({
       {demoRole && (
         <div className={`rounded-sm border p-3 ${isDark || isHero ? 'border-white/15 bg-white/5' : 'border-[var(--gj-ink)]/10 bg-[var(--gj-mist)]'}`}>
           <p className={`text-xs mb-2 ${isDark || isHero ? 'text-slate-300' : 'text-[var(--gj-ink)]/60'}`}>
-            Temporary demo access — no password needed.
+            Fills the demo email, then signs in with the password you enter (normal login).
           </p>
           <Button
             type="button"
@@ -114,13 +118,13 @@ export default function PortalLoginForm({
                 ? 'border-white/30 text-white hover:bg-white/10'
                 : 'border-[var(--gj-brass)] text-[var(--gj-ink)] hover:bg-[var(--gj-glow)]/20'
             }`}
-            disabled={loading || demoLoading}
-            onClick={handleDemoLogin}
+            disabled={loading}
+            onClick={handleFillDemoEmail}
           >
-            {demoLoading ? (
+            {loading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Starting demo...
+                Signing in...
               </>
             ) : (
               demoLabel
@@ -161,6 +165,7 @@ export default function PortalLoginForm({
         <div className="relative">
           <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
           <Input
+            ref={passwordRef}
             id={`login-password-${variant}`}
             type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"

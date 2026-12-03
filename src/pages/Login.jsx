@@ -53,7 +53,7 @@ export default function Login() {
                 variant="light"
                 submitLabel="Sign in"
                 demoRole="property_manager"
-                demoLabel="Temp login as property manager"
+                demoLabel="Use demo property manager email"
               />
             </div>
 

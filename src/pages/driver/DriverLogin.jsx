@@ -65,7 +65,7 @@ export default function DriverLogin() {
                 submitLabel="Sign in as resident"
                 driverMode
                 demoRole="tenant"
-                demoLabel="Temp login as tenant"
+                demoLabel="Use demo tenant email"
               />
             </div>
 
