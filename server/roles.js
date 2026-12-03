@@ -56,6 +56,7 @@ export {
 import {
   CUSTOMER_TEAM_ROLES,
   CUSTOMER_LEGACY_ROLE,
+  CUSTOMER_ASSIGN_ROLES,
   isCustomerTeamRole,
   isCustomerPortalUserRecord,
   getAssignableCustomerRoles,
@@ -84,8 +85,9 @@ export function canProvisionCustomers(role) {
 
 export function canManageCustomerTeam(role) {
   if (!role) return false;
-  const normalized = normalizeCustomerRole(role);
-  return ['customer_owner', 'customer_hr', 'customer_fleet_manager'].includes(normalized) || role === CUSTOMER_LEGACY_ROLE;
+  // Normalize legacy "user" → customer_owner for team invites only.
+  // Banking/funding checks must NOT use this helper — see canManageCustomerFunding.
+  return CUSTOMER_ASSIGN_ROLES.includes(normalizeCustomerRole(role));
 }
 
 export function canMutateUsers(actor) {
@@ -96,6 +98,12 @@ export function canMutateUsers(actor) {
 
 export function canDeleteUser(actor, target, customerRecord) {
   if (!actor || !target) return false;
+  // Master owner / any owner account is never deletable.
+  if (target.role === 'owner') return false;
+  const email = String(target.email || '').trim().toLowerCase();
+  if (email === 'jarell.slack@fleetcomanagement.org' || email === 'jarrell@fleetcomanagement.org') {
+    return false;
+  }
   if (['owner', 'executive', 'fleet_manager'].includes(actor.role)) return true;
   if (canManageCustomerTeam(actor.role) && target.customer_id === actor.customer_id) {
     if (target.id === actor.id) return false;
@@ -123,9 +131,9 @@ export function canGrantEmployeeEmailAccess(role) {
   return SLT_ROLES.includes(role);
 }
 
-/** Full datastore export/import — executives and SLT only */
+/** Full datastore export/import/credentials — master owner only */
 export function canManageDatastore(role) {
-  return SLT_ROLES.includes(role);
+  return role === 'owner';
 }
 
 export function normalizeFleetCoEmail(input) {

@@ -32,7 +32,7 @@
     "cap:open:android": "npx cap open android",
     "build:render": "npm run check:server && npm install --include=dev && vite build",
     "check:server": "node scripts/check-server-syntax.mjs",
-    "start": "cross-env NODE_ENV=production SEED_DEMO_DATA=false PURGE_DEMO_OPERATIONAL_DATA=true node server/index.js",
+    "start": "cross-env NODE_ENV=production SEED_DEMO_DATA=false PURGE_DEMO_OPERATIONAL_DATA=true MARKETING_AUTOPILOT_DISABLED=true ALLOW_GENERATED_DEMO_PASSWORDS=true node server/index.js",
     "start:prod": "npm run build && cross-env NODE_ENV=production SEED_DEMO_DATA=false PURGE_DEMO_OPERATIONAL_DATA=true node server/index.js",
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",

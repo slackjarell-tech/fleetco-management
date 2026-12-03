@@ -11,6 +11,15 @@ import {
   updateSiteSettings,
   updateUser,
 } from './db.js';
+import { assertGenericEntityRead, assertGenericEntityWrite } from './sensitiveEntities.js';
+import { sanitizeCustomerWrite } from './customerEntityGuard.js';
+import { isMasterOwnerEmail, assertNotDemotingMasterOwner } from './ownerAccess.js';
+import {
+  GLOBAL_ENTITY_TYPES,
+  buildScopeIndex,
+  entityBelongsToCustomer,
+  isInternalRole,
+} from './entityScope.js';
 
 const ENTITY_TYPES = [
   'Customer', 'DriverLocation', 'DiagnosticCode', 'FuelLog', 'DeliveryRoute',
@@ -40,6 +49,18 @@ function canEditSite(user) {
 function assertEntityType(type) {
   if (!ENTITY_TYPES.includes(type)) {
     throw new Error(`Unknown entity type "${type}". Valid types: ${ENTITY_TYPES.join(', ')}`);
+  }
+}
+
+function assertToolEntityAccess(user, type, write = false) {
+  assertEntityType(type);
+  const access = write
+    ? assertGenericEntityWrite(type, user)
+    : assertGenericEntityRead(type, user);
+  if (!access.ok) {
+    const err = new Error(access.error || 'Access denied');
+    err.status = access.status || 403;
+    throw err;
   }
 }
 
@@ -193,7 +214,11 @@ export const TOOL_DEFINITIONS = [
 export function executeTool(user, name, args) {
   switch (name) {
     case 'list_records': {
-      assertEntityType(args.entity_type);
+      try {
+        assertToolEntityAccess(user, args.entity_type, false);
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
       const limit = Math.min(args.limit || 20, 50);
       const criteria = scopeCriteria(user, args.filter || {});
       const items = filterEntities(args.entity_type, criteria, '-updated_date', limit);
@@ -201,19 +226,37 @@ export function executeTool(user, name, args) {
     }
 
     case 'get_record': {
-      assertEntityType(args.entity_type);
+      try {
+        assertToolEntityAccess(user, args.entity_type, false);
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
       const item = getEntity(args.entity_type, args.id);
       if (!item) return { success: false, error: 'Not found' };
-      if (user?.customer_id && !['owner', 'executive'].includes(user.role) && item.customer_id && item.customer_id !== user.customer_id) {
-        return { success: false, error: 'Access denied' };
+      if (user?.customer_id && !isInternalRole(user.role) && user.role !== 'owner') {
+        if (!GLOBAL_ENTITY_TYPES.has(args.entity_type)) {
+          const index = buildScopeIndex(user.customer_id);
+          if (!entityBelongsToCustomer(args.entity_type, item, user.customer_id, index)) {
+            return { success: false, error: 'Access denied' };
+          }
+        }
       }
       return { success: true, item };
     }
 
     case 'create_record': {
       if (!canWrite(user)) return { success: false, error: 'Your role cannot create records' };
-      assertEntityType(args.entity_type);
-      const data = { ...(args.data || {}) };
+      try {
+        assertToolEntityAccess(user, args.entity_type, true);
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
+      let data = { ...(args.data || {}) };
+      if (args.entity_type === 'Customer') {
+        const sanitized = sanitizeCustomerWrite(user, data, { isCreate: true });
+        if (!sanitized.ok) return { success: false, error: sanitized.error };
+        data = sanitized.data;
+      }
       if (user?.customer_id && !['owner', 'executive'].includes(user.role) && !data.customer_id) {
         data.customer_id = user.customer_id;
       }
@@ -223,19 +266,33 @@ export function executeTool(user, name, args) {
 
     case 'update_record': {
       if (!canWrite(user)) return { success: false, error: 'Your role cannot update records' };
-      assertEntityType(args.entity_type);
+      try {
+        assertToolEntityAccess(user, args.entity_type, true);
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
       const existing = getEntity(args.entity_type, args.id);
       if (!existing) return { success: false, error: 'Not found' };
       if (user?.customer_id && !['owner', 'executive'].includes(user.role) && existing.customer_id && existing.customer_id !== user.customer_id) {
         return { success: false, error: 'Access denied' };
       }
-      const updated = updateEntity(args.entity_type, args.id, args.data || {});
+      let data = { ...(args.data || {}) };
+      if (args.entity_type === 'Customer') {
+        const sanitized = sanitizeCustomerWrite(user, data, { isCreate: false });
+        if (!sanitized.ok) return { success: false, error: sanitized.error };
+        data = sanitized.data;
+      }
+      const updated = updateEntity(args.entity_type, args.id, data);
       return { success: true, item: updated };
     }
 
     case 'delete_record': {
       if (!canAdmin(user)) return { success: false, error: 'Only admins can delete records' };
-      assertEntityType(args.entity_type);
+      try {
+        assertToolEntityAccess(user, args.entity_type, true);
+      } catch (err) {
+        return { success: false, error: err.message };
+      }
       deleteEntity(args.entity_type, args.id);
       return { success: true, deleted: args.id };
     }
@@ -250,6 +307,26 @@ export function executeTool(user, name, args) {
     }
 
     case 'get_dashboard_summary': {
+      const scoped = user?.customer_id && !isInternalRole(user.role) && user.role !== 'owner';
+      if (scoped) {
+        const cid = user.customer_id;
+        const vehicles = filterEntities('Vehicle', { customer_id: cid }, null, 500);
+        const workOrders = filterEntities('WorkOrder', { customer_id: cid }, null, 500);
+        const loads = filterEntities('Load', { customer_id: cid }, null, 500);
+        const drivers = filterUsers({ role: 'driver', customer_id: cid });
+        return {
+          success: true,
+          summary: {
+            vehicles: vehicles.length,
+            drivers: drivers.length,
+            work_orders: workOrders.length,
+            open_work_orders: workOrders.filter((w) => w.status === 'open').length,
+            customers: 1,
+            loads: loads.length,
+            inquiries: 0,
+          },
+        };
+      }
       const summary = {
         vehicles: listEntities('Vehicle', null, 500).length,
         drivers: filterUsers({ role: 'driver' }).length,
@@ -278,10 +355,29 @@ export function executeTool(user, name, args) {
 
     case 'update_user': {
       if (!canAdmin(user)) return { success: false, error: 'Admin access required' };
-      const allowed = ['full_name', 'role', 'status', 'sidebar_modules'];
+      const target = listUsers().find((u) => u.id === args.id) || null;
+      if (!target) return { success: false, error: 'User not found' };
+      if (isMasterOwnerEmail(target.email) || target.role === 'owner') {
+        return { success: false, error: 'The master owner account cannot be modified via AI tools' };
+      }
+      const allowed = ['full_name', 'status', 'sidebar_modules'];
       const data = {};
       for (const key of allowed) {
         if (args.data?.[key] !== undefined) data[key] = args.data[key];
+      }
+      if (args.data?.role !== undefined) {
+        if (user.role !== 'owner') {
+          return { success: false, error: 'Only the owner can change roles via AI tools' };
+        }
+        if (['owner', 'executive'].includes(args.data.role) && user.role !== 'owner') {
+          return { success: false, error: 'Forbidden role' };
+        }
+        data.role = args.data.role;
+      }
+      try {
+        assertNotDemotingMasterOwner(target, data);
+      } catch (err) {
+        return { success: false, error: err.message };
       }
       const updated = updateUser(args.id, data);
       if (!updated) return { success: false, error: 'User not found' };

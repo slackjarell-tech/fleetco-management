@@ -157,7 +157,7 @@ export default function SystemManual() {
             <li><strong>Weigh Scale</strong> — record scale weights, axle weights, and scale ticket info per load</li>
             <li><strong>Google Maps</strong> — click to navigate directly from loads</li>
           </ul>
-          <h4 className="font-bold text-slate-800 mt-2">PD Command Tower</h4>
+          <h4 className="font-bold text-slate-800 mt-2">Fleet Command</h4>
           <p>Visual map-based dispatch view showing all active loads and their current locations.</p>
         </Section>
 

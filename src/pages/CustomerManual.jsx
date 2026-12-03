@@ -601,7 +601,7 @@ const SECTIONS = [
     content: [
       {
         heading: 'Overview of the Delivery System',
-        body: 'FleetCo\'s final mile delivery system manages the full workflow from route creation to proof-of-delivery capture. It consists of three interconnected tools: Route Builder (create routes and add stops), PD Command Tower (dispatch and monitor all routes), and My Delivery Route (driver-facing view for executing deliveries).',
+        body: 'FleetCo\'s Fleet Command dispatch system manages the full workflow from route creation to proof-of-delivery capture across first-mile, middle-mile, and last-mile freight. It consists of three interconnected tools: Route Builder (create routes and add stops), Fleet Command (dispatch and monitor all routes for any freight mode), and My Delivery Route (driver-facing view for executing deliveries).',
       },
       {
         heading: 'Building a Route',
@@ -619,9 +619,9 @@ const SECTIONS = [
         extra: <TIP>Organize stops geographically when building routes manually — work in loops rather than back-and-forth to minimize drive time. The bulk CSV import is ideal for high-volume routes (50+ stops) downloaded from your order management system.</TIP>
       },
       {
-        heading: 'PD Command Tower — Dispatch View',
-        body: 'The PD Command Tower is the real-time dispatch hub for all delivery operations. It shows all routes for the selected date with stop completion progress (e.g., "12 / 28 stops completed"). Click any route card to expand it and see individual stop statuses, driver notes, and proof-of-delivery photos.',
-        extra: <NOTE>The Command Tower does not automatically update in real-time — click the refresh button or reload the page to see the latest driver updates from the field.</NOTE>
+        heading: 'Fleet Command — Dispatch View',
+        body: 'Fleet Command is the real-time dispatch hub for cars, trucks, cargo vans, trailer types, and medical courier runs. Filter by first-mile, middle-mile, or final-mile, then open any route card for stop status, operator notes, and proof-of-delivery photos.',
+        extra: <NOTE>Fleet Command does not automatically update in real-time — click the refresh button or reload the page to see the latest field updates.</NOTE>
       },
       {
         heading: 'My Delivery Route — Driver View',

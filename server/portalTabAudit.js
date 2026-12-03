@@ -10,7 +10,7 @@ const TABS = [
   { section: 'Dashboard', tab: 'FleetCo Payroll', path: '/portal/fleetco-payroll', entities: ['PayrollRecord', 'TimeClockEntry'] },
   { section: 'Dashboard', tab: 'Customer Insights', path: '/portal/customer-insights', entities: ['Customer', 'PortalActivity'] },
   { section: 'Operations', tab: 'Load Board', path: '/portal/loads', entities: ['Load'] },
-  { section: 'Operations', tab: 'PD Command Tower', path: '/portal/pd-command', entities: ['DeliveryRoute', 'DeliveryStop'] },
+  { section: 'Operations', tab: 'Fleet Command', path: '/portal/pd-command', entities: ['DeliveryRoute', 'DeliveryStop'] },
   { section: 'Operations', tab: 'Route Builder', path: '/portal/route-builder', entities: ['DeliveryRoute'] },
   { section: 'Operations', tab: 'Route Dashboard', path: '/portal/route-dashboard', entities: ['DriverLocation', 'DeliveryRoute'] },
   { section: 'Operations', tab: 'My Delivery Route', path: '/portal/my-route', entities: ['DeliveryRoute', 'DeliveryStop'] },

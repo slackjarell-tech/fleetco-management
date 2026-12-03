@@ -212,7 +212,7 @@ function enforceStopLimit(customerId, routeId, adding = 1) {
   if (!max || max <= 0) return settings;
   const current = filterEntities('DeliveryStop', { route_id: routeId }).length;
   if (current + adding > max) {
-    throw new Error(`Stop limit reached (${max} per route). Your fleet manager can raise the limit in PD Command.`);
+    throw new Error(`Stop limit reached (${max} per route). Your fleet manager can raise the limit in Fleet Command.`);
   }
   return settings;
 }
@@ -608,8 +608,21 @@ export function updateCustomerDeliverySettings(body, user) {
 }
 
 export function getCustomerDeliverySettingsHandler(body, user) {
-  const customerId = body?.customerId || user?.customer_id;
-  if (!customerId) throw new Error('customerId required');
+  if (!user) throw new Error('Unauthorized');
+  const requestedId = body?.customerId || user.customer_id;
+  if (!requestedId) throw new Error('customerId required');
+  // Portal users may only read their own organization settings.
+  const customerId =
+    user.customer_id && !['owner', 'executive', 'fleet_manager', 'fleet_coordinator'].includes(user.role)
+      ? user.customer_id
+      : requestedId;
+  if (
+    user.customer_id
+    && !['owner', 'executive', 'fleet_manager', 'fleet_coordinator'].includes(user.role)
+    && requestedId !== user.customer_id
+  ) {
+    throw new Error('You can only view delivery settings for your organization');
+  }
   const customer = getEntity('Customer', customerId);
   if (!customer) throw new Error('Customer not found');
   return {
