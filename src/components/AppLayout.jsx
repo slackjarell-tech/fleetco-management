@@ -341,18 +341,27 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
                 : (modules && modules.length > 0 ? modules : null));
 
             const portalCanDispatch =
-              canAccessFleetCommand(user?.role) || isViewingAsCustomer;
-            const groupHasCustomerDispatch = group.items.some((i) => i.customerDispatch);
+              canAccessFleetCommand(user?.role) || isViewingAsCustomer || isInternal;
+            const groupHasFleetCommand = group.items.some(
+              (i) => i.customerDispatch || i.path === '/portal/fleet-command',
+            );
             if (
               activeModuleFilter
               && !group.alwaysShow
               && !activeModuleFilter.includes(group.label)
-              && !(portalCanDispatch && groupHasCustomerDispatch)
+              && !(portalCanDispatch && groupHasFleetCommand)
             ) {
               return null;
             }
 
             const visibleItems = group.items.filter(item => {
+              // Fleet Command stays active for employees + customers regardless of module cuts
+              if (
+                (item.path === '/portal/fleet-command' || item.customerDispatch)
+                && portalCanDispatch
+              ) {
+                return true;
+              }
               if (item.alwaysShow) return true;
               if (item.internalOnly && !isInternal) return false;
               if (item.sltOnly && !['owner', 'executive', 'fleet_manager'].includes(user?.role)) return false;
@@ -364,9 +373,6 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
               if (item.customerBilling && user?.role === 'freight_broker') return false;
               if (item.brokerBilling && user?.role !== 'freight_broker') return false;
               if (item.advancedOnly && isCustomerPortalUser(user) && !isInternal) return false;
-
-              // Always surface Fleet Command + route tools for customer dispatch roles
-              if (item.customerDispatch && (isInternal || portalCanDispatch)) return true;
 
               if (isViewingAsCustomer) {
                 if (item.internalOnly || !isCustomerFacingPath(item.path)) return false;

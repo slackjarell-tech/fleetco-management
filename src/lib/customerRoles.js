@@ -38,17 +38,16 @@ export function normalizeCustomerRole(role) {
   return role === CUSTOMER_LEGACY_ROLE ? 'customer_owner' : role;
 }
 
-/** Customer portal roles that can open Fleet Command dispatch. */
+/**
+ * Fleet Command is active for FleetCo employees and customer-portal accounts
+ * (owners, managers, HR, parts, drivers, brokers).
+ */
 export function canAccessFleetCommand(role) {
-  const r = normalizeCustomerRole(role);
-  return [
-    'customer_owner',
-    'customer_hr',
-    'customer_fleet_manager',
-    'customer_fleet_coordinator',
-    'customer_parts_manager',
-    'freight_broker',
-  ].includes(r);
+  if (['owner', 'executive', 'fleet_manager', 'fleet_coordinator', 'admin'].includes(role)) {
+    return true;
+  }
+  if (role === 'freight_broker') return true;
+  return isCustomerTeamRole(role);
 }
 
 export function isCustomerTeamRole(role) {
