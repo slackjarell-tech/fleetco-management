@@ -32,6 +32,7 @@ const isInternalRole = (role) => {
   return ['owner', 'executive', 'fleet_manager', 'fleet_coordinator'].includes(role);
 };
 import { canAccessDriverApp } from '@/lib/driverAccess';
+import { isGjRentalsProduct, gjRentalsNavForRole } from '@/lib/gjRentalsNav';
 
 const isFleetCoAdmin = (role) => ['owner', 'executive', 'fleet_manager'].includes(role);
 
@@ -332,14 +333,16 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
 
         {/* Nav Groups */}
         <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-          {NAV_GROUPS.map(group => {
+          {(isGjRentalsProduct() ? gjRentalsNavForRole(user?.role) : NAV_GROUPS).map(group => {
             const modules = user?.sidebar_modules;
-            // Owner always sees every nav group (master full access).
-            const activeModuleFilter = user?.role === 'owner'
+            // Owner always sees every nav group (master full access) — except GJ Rentals PMS nav.
+            const activeModuleFilter = isGjRentalsProduct()
               ? null
-              : (isViewingAsCustomer
-                ? viewCustomerModules
-                : (modules && modules.length > 0 ? modules : null));
+              : (user?.role === 'owner'
+                ? null
+                : (isViewingAsCustomer
+                  ? viewCustomerModules
+                  : (modules && modules.length > 0 ? modules : null)));
 
             const portalCanDispatch =
               canAccessFleetCommand(user?.role) || isViewingAsCustomer || isInternal;
@@ -356,6 +359,7 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
             }
 
             const visibleItems = group.items.filter(item => {
+              if (isGjRentalsProduct()) return true;
               // Fleet Command stays active for employees + customers regardless of module cuts
               if (
                 (item.path === '/portal/fleet-command' || item.customerDispatch)

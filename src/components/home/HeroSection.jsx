@@ -60,7 +60,7 @@ export default function HeroSection() {
           transition={{ duration: 0.6, delay: 0.52 }}
         >
           {sandboxDemo ? (
-            <SandboxDemoEntry tone="dark" roles={['tenant', 'property_manager']} heading="" />
+            <SandboxDemoEntry tone="dark" roles={['tenant', 'property_manager', 'tech']} heading="" />
           ) : (
             <div className="flex flex-col gap-2.5">
               <Link

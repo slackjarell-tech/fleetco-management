@@ -161,7 +161,7 @@ export default function Drivers() {
     <div className="p-4 sm:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-slate-900">Driver Management</h1>
+          <h1 className="text-2xl font-black text-slate-900">Tenants</h1>
           <p className="text-slate-500 text-sm mt-0.5">Contact details, documents, assignments, performance & screening — every team member can also drive</p>
         </div>
         {canAddDriver && activeTab === 'drivers' && (
@@ -169,7 +169,7 @@ export default function Drivers() {
             onClick={() => setShowCreateModal(true)}
             className="flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-900 font-black px-4 py-2.5 rounded-lg text-sm"
           >
-            <UserPlus className="w-4 h-4" /> Add Driver
+            <UserPlus className="w-4 h-4" /> Add Tenant
           </button>
         )}
       </div>

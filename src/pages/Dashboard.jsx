@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '@/api/apiClient';
 import AdminDashboard from '@/components/dashboard/AdminDashboard';
+import LandlordDashboard from '@/components/dashboard/LandlordDashboard';
+import TechDashboard from '@/components/dashboard/TechDashboard';
 import DriverDashboard from '@/components/dashboard/DriverDashboard';
 import CustomerDashboard from '@/components/dashboard/CustomerDashboard';
 import EmployeeDashboard from '@/components/dashboard/EmployeeDashboard';
 import { isExecutiveView, isInternalRole, isCustomerPortalUser } from '@/lib/roles';
+import { isGjRentalsProduct } from '@/lib/gjRentalsNav';
 
 export default function Dashboard() {
   const [user, setUser] = useState(null);
@@ -19,7 +22,13 @@ export default function Dashboard() {
 
       const role = u?.role || 'user';
 
-      if (isExecutiveView(role) || u?.role === 'fleet_manager') {
+      if (role === 'tech' && isGjRentalsProduct()) {
+        const [workOrders, vehicles] = await Promise.all([
+          api.entities.WorkOrder.list('-created_date', 200),
+          api.entities.Vehicle.list('-created_date', 200),
+        ]);
+        setData({ workOrders, vehicles, loads: [], invoices: [], fuel: [], customers: [] });
+      } else if (isExecutiveView(role) || u?.role === 'fleet_manager') {
         const [loads, invoices, fuel, vehicles, workOrders, customers] = await Promise.all([
           api.entities.Load.list('-created_date', 200),
           api.entities.Invoice.list('-created_date', 200),
@@ -99,6 +108,10 @@ export default function Dashboard() {
 
   const role = user?.role || 'user';
 
+  if (isGjRentalsProduct() && role === 'tech') return <TechDashboard data={data} user={user} />;
+  if (isGjRentalsProduct() && (isExecutiveView(role) || role === 'fleet_manager')) {
+    return <LandlordDashboard data={data} user={user} />;
+  }
   if (isExecutiveView(role) || role === 'fleet_manager') return <AdminDashboard data={data} user={user} />;
   if (role === 'driver') return <DriverDashboard user={user} data={data} />;
   if (role === 'employee') return <EmployeeDashboard user={user} data={data} />;

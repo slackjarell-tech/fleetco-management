@@ -161,7 +161,7 @@ export default function Fleet() {
     <div className="p-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Fleet</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Units</h1>
           <p className="text-slate-500 text-sm">{powerUnits.length} vehicles · {trailers.length} trailers</p>
           {unitUsage && (
             <p className={`text-xs mt-1 font-semibold ${unitUsage.overLimit ? 'text-red-600' : 'text-slate-600'}`}>

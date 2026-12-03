@@ -95,7 +95,7 @@ export default function Home() {
           {sandboxDemo ? (
             <SandboxDemoEntry
               tone="dark"
-              roles={['tenant', 'property_manager']}
+              roles={['tenant', 'property_manager', 'tech']}
               heading=""
               className="max-w-sm mx-auto"
             />
@@ -112,6 +112,12 @@ export default function Home() {
                 className="inline-flex items-center justify-center font-semibold px-6 py-3.5 rounded-full border-2 border-white/70 hover:border-white hover:bg-white/10 text-white transition-colors"
               >
                 Landlord / Property manager
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center font-semibold px-6 py-3.5 rounded-full border-2 border-white/40 hover:border-white hover:bg-white/10 text-white/90 transition-colors text-sm"
+              >
+                Maintenance tech (sign in)
               </Link>
             </div>
           )}
