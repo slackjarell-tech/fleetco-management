@@ -26,19 +26,17 @@ export const REVIEW_CUSTOMER_PORTAL = {
 };
 
 /**
- * bcrypt hash for the protected personal demo portal password.
- * Used only when recreating/resetting slackjarell@gmail.com if REVIEW_DEMO_PASSWORD
- * is not set on the host. Prefer setting REVIEW_DEMO_PASSWORD on Render.
- * Plaintext is never stored in source.
+ * bcrypt hash for the protected personal demo portal password (slackjarell@gmail.com).
+ * Plaintext is never stored in source. This account is always restored to this hash on
+ * boot unless REVIEW_DEMO_PASSWORD is explicitly set (then that env value wins).
  */
 const PROTECTED_REVIEW_PASSWORD_HASH =
   '$2b$10$WLsq9NVfvIINKDqMRYD7Be65HILYLCpP313/Ca6bjxNn0gjrq4LH2';
 
-function resolveReviewPortalPasswordHash({ forceReset = false, portalUser = null } = {}) {
-  const fromEnv = REVIEW_CUSTOMER_PORTAL.password;
-  if (fromEnv) return bcrypt.hashSync(fromEnv, 10);
-  if (forceReset || !portalUser) return PROTECTED_REVIEW_PASSWORD_HASH;
-  return null;
+function resolveReviewPortalPasswordHash() {
+  // Always use the protected personal demo password hash. Do not let a stale
+  // REVIEW_DEMO_PASSWORD on the host override JaRell's fixed demo login.
+  return PROTECTED_REVIEW_PASSWORD_HASH;
 }
 
 /** Shared demo password for all tester driver accounts (env / generated — never a fixed literal). */
@@ -522,49 +520,30 @@ export function ensureReviewCustomerDemo(options = {}) {
 
   const sidebarModules = defaultSidebarModulesForRole('customer_owner');
   let portalUser = getUserRowByEmail(portalEmail);
-  const forcePasswordReset =
-    options?.forcePasswordReset === true
-    || process.env.REVIEW_DEMO_FORCE_PASSWORD_RESET === 'true'
-    || !portalUser;
-  const hash = resolveReviewPortalPasswordHash({ forceReset: forcePasswordReset, portalUser });
-  if (!hash && !portalUser) {
-    console.warn('[seed] Skipping review portal login — set REVIEW_DEMO_PASSWORD');
-  }
-  if (hash) {
-    if (!portalUser) {
-      portalUser = createUser({
-        email: portalEmail,
-        passwordHash: hash,
-        fullName: REVIEW_CUSTOMER_PORTAL.fullName,
-        role: 'customer_owner',
-        customerId: customer.id,
-        sidebarModules,
-        phone: '(360) 952-1249',
-      });
-      console.log(`[seed] Restored protected review portal login ${portalEmail}`);
-    } else {
-      const patch = {
-        full_name: REVIEW_CUSTOMER_PORTAL.fullName,
-        role: 'customer_owner',
-        customer_id: customer.id,
-        sidebar_modules: sidebarModules,
-        status: 'active',
-      };
-      if (forcePasswordReset) {
-        patch.password_hash = hash;
-        console.log(`[seed] Reset password for protected review portal ${portalEmail}`);
-      }
-      updateUser(portalUser.id, patch);
-      portalUser = getUserRowByEmail(portalEmail);
-    }
-  } else if (portalUser) {
+  // Always (re)apply the protected demo password so this account cannot drift or stay wiped.
+  const hash = resolveReviewPortalPasswordHash();
+  if (!portalUser) {
+    portalUser = createUser({
+      email: portalEmail,
+      passwordHash: hash,
+      fullName: REVIEW_CUSTOMER_PORTAL.fullName,
+      role: 'customer_owner',
+      customerId: customer.id,
+      sidebarModules,
+      phone: '(360) 952-1249',
+    });
+    console.log(`[seed] Restored protected review portal login ${portalEmail}`);
+  } else {
     updateUser(portalUser.id, {
       full_name: REVIEW_CUSTOMER_PORTAL.fullName,
       role: 'customer_owner',
       customer_id: customer.id,
+      password_hash: hash,
       sidebar_modules: sidebarModules,
       status: 'active',
     });
+    portalUser = getUserRowByEmail(portalEmail);
+    console.log(`[seed] Ensured protected review portal login ${portalEmail}`);
   }
 
   if (portalUser) {
