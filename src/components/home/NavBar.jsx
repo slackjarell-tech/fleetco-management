@@ -5,8 +5,9 @@ import FleetcoLogo from '@/components/home/FleetcoLogo';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/' },
-  { label: 'How it works', hash: 'how-it-works', onHome: true },
-  { label: 'For residents', hash: 'residents', onHome: true },
+  { label: 'Living here', hash: 'living', onHome: true },
+  { label: 'Care', hash: 'care', onHome: true },
+  { label: 'About', to: '/about' },
   { label: 'Contact', to: '/contact' },
 ];
 
@@ -30,17 +31,18 @@ export default function NavBar() {
     setOpen(false);
   };
 
-  const linkClass = 'text-[var(--gj-ink)]/70 hover:text-[var(--gj-forest)] text-sm font-semibold transition-colors font-body';
+  const linkClass =
+    'text-[var(--gj-ink)]/80 hover:text-[var(--gj-ink)] text-[13px] font-semibold tracking-wide uppercase transition-colors font-display';
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-[var(--gj-mist)] backdrop-blur-md border-b border-[var(--gj-forest)]/10 shadow-sm">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-[var(--gj-mist)] border-b border-[var(--gj-ink)]/10 shadow-sm">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-[4.25rem]">
+        <div className="flex items-center justify-between h-[4.5rem]">
           <Link to="/" className="flex-shrink-0" onClick={() => setOpen(false)}>
-            <FleetcoLogo size={42} tone="light" />
+            <FleetcoLogo size={40} tone="light" />
           </Link>
 
-          <div className="hidden md:flex items-center gap-8">
+          <div className="hidden lg:flex items-center gap-7">
             {NAV_LINKS.map((item) =>
               item.hash && onHome ? (
                 <button key={item.label} type="button" onClick={() => handleNavClick(item)} className={linkClass}>
@@ -54,33 +56,33 @@ export default function NavBar() {
             )}
             <Link
               to="/driver/login"
-              className="text-sm font-semibold text-[var(--gj-forest)] hover:text-[var(--gj-ink)] transition-colors"
+              className="text-[13px] font-semibold font-display tracking-wide text-[var(--gj-ink)] hover:text-[var(--gj-brass-deep)] transition-colors"
             >
-              Resident login
+              Residents
             </Link>
             <Link
               to="/login"
-              className="bg-[var(--gj-forest)] hover:bg-[var(--gj-ink)] text-[#f4f7f4] font-bold text-sm px-5 py-2.5 rounded-md transition-colors"
+              className="bg-[var(--gj-ink)] hover:bg-[var(--gj-forest)] text-[#f7f8fa] font-display font-semibold text-[13px] tracking-wide px-5 py-2.5 rounded-sm transition-colors"
             >
-              Staff login
+              Staff
             </Link>
           </div>
 
-          <button type="button" className="md:hidden text-[var(--gj-ink)]" onClick={() => setOpen(!open)} aria-label="Menu">
+          <button type="button" className="lg:hidden text-[var(--gj-ink)]" onClick={() => setOpen(!open)} aria-label="Menu">
             {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
       </div>
 
       {open && (
-        <div className="md:hidden bg-[var(--gj-mist)] border-t border-[var(--gj-forest)]/10 px-4 py-4 space-y-1">
+        <div className="lg:hidden bg-[var(--gj-mist)] border-t border-[var(--gj-ink)]/8 px-4 py-4 space-y-1">
           {NAV_LINKS.map((item) =>
             item.hash && onHome ? (
               <button
                 key={item.label}
                 type="button"
                 onClick={() => handleNavClick(item)}
-                className="block w-full text-left text-[var(--gj-ink)] text-sm font-semibold py-2.5"
+                className="block w-full text-left text-[var(--gj-ink)] text-sm font-display font-semibold py-2.5"
               >
                 {item.label}
               </button>
@@ -88,22 +90,22 @@ export default function NavBar() {
               <Link
                 key={item.label}
                 to={navHref(item)}
-                className="block text-[var(--gj-ink)] text-sm font-semibold py-2.5"
+                className="block text-[var(--gj-ink)] text-sm font-display font-semibold py-2.5"
                 onClick={() => setOpen(false)}
               >
                 {item.label}
               </Link>
             ),
           )}
-          <Link to="/driver/login" className="block text-[var(--gj-forest)] text-sm font-semibold py-2.5" onClick={() => setOpen(false)}>
-            Resident login
+          <Link to="/driver/login" className="block text-[var(--gj-sage)] text-sm font-display font-semibold py-2.5" onClick={() => setOpen(false)}>
+            Resident portal
           </Link>
           <Link
             to="/login"
-            className="block w-full text-center bg-[var(--gj-forest)] text-[#f4f7f4] font-bold text-sm px-4 py-3 rounded-md mt-2"
+            className="block w-full text-center bg-[var(--gj-ink)] text-[#f7f8fa] font-display font-semibold text-sm px-4 py-3 rounded-sm mt-2"
             onClick={() => setOpen(false)}
           >
-            Staff login
+            Staff portal
           </Link>
         </div>
       )}

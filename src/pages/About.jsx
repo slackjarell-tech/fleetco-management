@@ -1,77 +1,109 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Home, HeartHandshake, Wrench } from 'lucide-react';
 import NavBar from '@/components/home/NavBar';
 import FooterSection from '@/components/home/FooterSection';
 import PageMeta from '@/components/home/PageMeta';
-import { Truck, Shield, DollarSign, Users, Globe, Award } from 'lucide-react';
+import { HOME_IMAGES } from '@/lib/homeImages';
 
-const VALUES = [
-  { icon: Shield, label: 'Safety First', desc: 'We prioritize DOT compliance and driver well-being above all else.' },
-  { icon: DollarSign, label: 'Cost Efficiency', desc: 'We save our clients an average of 18% on fleet operating costs through strategic sourcing and optimization.' },
-  { icon: Users, label: 'Partnership', desc: 'We treat every owner-operator and small fleet as a true partner, not just a number.' },
-  { icon: Globe, label: 'Nationwide Reach', desc: 'Headquartered in Dallas, TX, we serve carriers from coast to coast with local-market expertise.' },
-  { icon: Award, label: 'Proven Results', desc: 'Founded in 2022, we have helped dozens of fleets improve compliance, cut costs, and grow revenue.' },
+const PILLARS = [
+  {
+    icon: Home,
+    title: 'Homes first',
+    desc: 'Every decision starts with how it feels to live in the building — quiet, safe, and well kept.',
+  },
+  {
+    icon: Wrench,
+    title: 'Responsive care',
+    desc: 'Maintenance is tracked end to end so residents aren’t left wondering when help will arrive.',
+  },
+  {
+    icon: HeartHandshake,
+    title: 'Clear communication',
+    desc: 'One portal for messages, documents, and updates between residents and the property team.',
+  },
 ];
 
 export default function About() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-[var(--gj-mist)] font-body text-[var(--gj-ink)]">
       <PageMeta
-        title="About Us"
-        description="FleetCo Management LLC — Dallas-based fleet management for owner-operators and small fleets since 2022."
+        title="About"
+        description="GJ Rentals is a residential property management company focused on homes, residents, and attentive care."
         path="/about"
       />
       <NavBar />
-      
-      {/* Hero */}
-      <section className="pt-24 pb-16 bg-slate-900 text-white">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/30 mb-6">
-            <Truck className="w-8 h-8 text-amber-500" />
-          </div>
-          <h1 className="text-4xl sm:text-5xl font-black mb-6">About FleetCo Management</h1>
-          <p className="text-slate-400 text-lg max-w-2xl mx-auto">
-            Empowering owner-operators and small fleet owners with enterprise-grade management tools at a fraction of the cost.
+
+      <section className="relative pt-28 pb-16 overflow-hidden">
+        <div
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage: `linear-gradient(120deg, var(--gj-mist) 35%, transparent 70%), url("${HOME_IMAGES.about}")`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        />
+        <div className="relative max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+          <motion.p
+            className="font-display text-sm font-semibold tracking-[0.18em] uppercase text-[var(--gj-sage)] mb-4"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            About
+          </motion.p>
+          <motion.h1
+            className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight mb-5"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.08 }}
+          >
+            A property company for people who live here
+          </motion.h1>
+          <p className="text-lg text-[var(--gj-ink)]/70 leading-relaxed max-w-2xl">
+            GJ Rentals manages residential homes and small multifamily buildings so residents and owners can find leasing help,
+            request care, and reach the team that looks after their property.
           </p>
         </div>
       </section>
 
-      {/* Content */}
-      <section className="py-16 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="prose prose-lg prose-slate max-w-none space-y-6 text-slate-700 leading-relaxed">
-          <p>
-            FleetCo Management LLC is a Dallas, Texas-based fleet software company founded in 2022. We build tools for owner-operators and small fleet owners across the United States — one portal and one driver app instead of a patchwork of spreadsheets and disconnected apps.
-          </p>
-          
-          <p>
-            Our platform covers dispatch and loads, vehicle maintenance, fuel tracking, payroll, compliance, yard management, and reporting. Whether you run a single truck or a fleet of fifty vehicles, FleetCo adapts to how you operate — subscription software you can start using quickly.
-          </p>
-
-          <p>
-            At the heart of FleetCo is a custom-built management portal that gives fleet owners real-time visibility into their operations. Track fuel and IFTA, manage preventive maintenance, monitor driver hours and DVIR inspections, process payroll, and generate financial reports — all from a single dashboard.
-          </p>
-
-          <p>
-            We serve a diverse range of clients, including dry van carriers, refrigerated fleets, flatbed operators, and final-mile delivery services. Our team brings decades of combined experience in transportation logistics, DOT compliance, diesel mechanics, and financial management. We understand the unique challenges that small and mid-size carriers face because we have lived them — from rising fuel costs and driver shortages to ever-changing federal regulations.
-          </p>
-
-          <p>
-            FleetCo Management is fleet software for carriers who move freight for a living — built in Dallas and used nationwide. We are proud to support owner-operators and small fleets with tools that help them run tighter operations without enterprise overhead.
-          </p>
+      <section className="py-16 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto grid md:grid-cols-3 gap-10">
+          {PILLARS.map(({ icon: Icon, title, desc }, i) => (
+            <motion.div
+              key={title}
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.08, duration: 0.45 }}
+            >
+              <Icon className="w-7 h-7 text-[var(--gj-brass-deep)] mb-4" strokeWidth={1.6} />
+              <h2 className="font-display text-xl font-bold mb-2">{title}</h2>
+              <p className="text-[var(--gj-ink)]/65 leading-relaxed text-[15px]">{desc}</p>
+            </motion.div>
+          ))}
         </div>
+      </section>
 
-        {/* Values */}
-        <div className="mt-16">
-          <h2 className="text-2xl font-black text-slate-900 text-center mb-10">Our Core Values</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {VALUES.map((v) => (
-              <div key={v.label} className="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center hover:shadow-md transition-shadow">
-                <div className="w-12 h-12 rounded-xl bg-amber-500/10 flex items-center justify-center mx-auto mb-4">
-                  <v.icon className="w-6 h-6 text-amber-500" />
-                </div>
-                <h3 className="font-bold text-slate-900 mb-2">{v.label}</h3>
-                <p className="text-sm text-slate-600">{v.desc}</p>
-              </div>
-            ))}
+      <section className="pb-20 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-3xl mx-auto text-center border-t border-[var(--gj-ink)]/10 pt-14">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold mb-4">Looking for a home — or managing one?</h2>
+          <p className="text-[var(--gj-ink)]/65 mb-8">
+            Reach out about leasing, ownership partnerships, or portal access for your building.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link
+              to="/contact"
+              className="inline-flex justify-center bg-[var(--gj-ink)] hover:bg-[var(--gj-forest)] text-[#f7f8fa] font-display font-semibold px-6 py-3 rounded-sm transition-colors"
+            >
+              Contact us
+            </Link>
+            <Link
+              to="/driver/login"
+              className="inline-flex justify-center border border-[var(--gj-ink)]/25 hover:border-[var(--gj-ink)] text-[var(--gj-ink)] font-display font-semibold px-6 py-3 rounded-sm transition-colors"
+            >
+              Resident portal
+            </Link>
           </div>
         </div>
       </section>
