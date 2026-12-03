@@ -1,0 +1,112 @@
+import React, { useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import FleetcoLogo from '@/components/home/FleetcoLogo';
+
+const NAV_LINKS = [
+  { label: 'Home', to: '/' },
+  { label: 'How it works', hash: 'how-it-works', onHome: true },
+  { label: 'For residents', hash: 'residents', onHome: true },
+  { label: 'Contact', to: '/contact' },
+];
+
+export default function NavBar() {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const onHome = location.pathname === '/';
+
+  const navHref = (item) => {
+    if (item.to) return item.to;
+    if (item.hash) return onHome ? `#${item.hash}` : `/#${item.hash}`;
+    return '/';
+  };
+
+  const handleNavClick = (item) => {
+    if (item.hash && onHome) {
+      document.getElementById(item.hash)?.scrollIntoView({ behavior: 'smooth' });
+      setOpen(false);
+      return;
+    }
+    setOpen(false);
+  };
+
+  const linkClass = 'text-[var(--gj-ink)]/70 hover:text-[var(--gj-forest)] text-sm font-semibold transition-colors font-body';
+
+  return (
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-[var(--gj-mist)] backdrop-blur-md border-b border-[var(--gj-forest)]/10 shadow-sm">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-[4.25rem]">
+          <Link to="/" className="flex-shrink-0" onClick={() => setOpen(false)}>
+            <FleetcoLogo size={42} tone="light" />
+          </Link>
+
+          <div className="hidden md:flex items-center gap-8">
+            {NAV_LINKS.map((item) =>
+              item.hash && onHome ? (
+                <button key={item.label} type="button" onClick={() => handleNavClick(item)} className={linkClass}>
+                  {item.label}
+                </button>
+              ) : (
+                <Link key={item.label} to={navHref(item)} className={linkClass}>
+                  {item.label}
+                </Link>
+              ),
+            )}
+            <Link
+              to="/driver/login"
+              className="text-sm font-semibold text-[var(--gj-forest)] hover:text-[var(--gj-ink)] transition-colors"
+            >
+              Resident login
+            </Link>
+            <Link
+              to="/login"
+              className="bg-[var(--gj-forest)] hover:bg-[var(--gj-ink)] text-[#f4f7f4] font-bold text-sm px-5 py-2.5 rounded-md transition-colors"
+            >
+              Staff login
+            </Link>
+          </div>
+
+          <button type="button" className="md:hidden text-[var(--gj-ink)]" onClick={() => setOpen(!open)} aria-label="Menu">
+            {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="md:hidden bg-[var(--gj-mist)] border-t border-[var(--gj-forest)]/10 px-4 py-4 space-y-1">
+          {NAV_LINKS.map((item) =>
+            item.hash && onHome ? (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => handleNavClick(item)}
+                className="block w-full text-left text-[var(--gj-ink)] text-sm font-semibold py-2.5"
+              >
+                {item.label}
+              </button>
+            ) : (
+              <Link
+                key={item.label}
+                to={navHref(item)}
+                className="block text-[var(--gj-ink)] text-sm font-semibold py-2.5"
+                onClick={() => setOpen(false)}
+              >
+                {item.label}
+              </Link>
+            ),
+          )}
+          <Link to="/driver/login" className="block text-[var(--gj-forest)] text-sm font-semibold py-2.5" onClick={() => setOpen(false)}>
+            Resident login
+          </Link>
+          <Link
+            to="/login"
+            className="block w-full text-center bg-[var(--gj-forest)] text-[#f4f7f4] font-bold text-sm px-4 py-3 rounded-md mt-2"
+            onClick={() => setOpen(false)}
+          >
+            Staff login
+          </Link>
+        </div>
+      )}
+    </nav>
+  );
+}
