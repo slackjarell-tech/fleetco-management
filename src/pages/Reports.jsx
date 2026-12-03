@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import ReportConfigModal, { getColumnsForReport, getDefaultColumnKeys } from '@/components/reports/ReportConfigModal';
 import CustomerReportPicker from '@/components/reports/CustomerReportPicker';
+import CostMetricsDashboard from '@/components/reports/CostMetricsDashboard';
 import { isInternalRole, isCustomerPortalUser } from '@/lib/roles';
 import { filterReportData, customerFilterLabel } from '@/lib/reportCustomerFilter';
 import { useCustomerContext } from '@/lib/CustomerContext';
@@ -449,6 +450,8 @@ export default function Reports() {
       const masterSheetMap = {
         executive_summary: 'executive_summary',
         customer_profitability: 'customer_profitability',
+        fleet_cost_kpis: 'fleet_cost_kpis',
+        fleet_pnl: 'fleet_pnl',
         loads: 'load_summary',
         load_profitability: 'load_profitability',
         fleet: 'fleet_status',
@@ -623,6 +626,20 @@ export default function Reports() {
           )}
         </div>
       )}
+
+      <CostMetricsDashboard
+        data={filteredData}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        downloading={generating === 'fleet_cost_kpis'}
+        onDownloadCostReport={() => handleQuickDownload(
+          REPORT_CATALOG.find((r) => r.id === 'fleet_cost_kpis'),
+          'xlsx',
+        )}
+        onCustomizeCostReport={() => setConfigReport(
+          REPORT_CATALOG.find((r) => r.id === 'fleet_cost_kpis'),
+        )}
+      />
 
       {/* Category Filter */}
       <div className="flex flex-wrap gap-2">

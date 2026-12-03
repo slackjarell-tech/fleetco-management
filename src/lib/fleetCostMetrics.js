@@ -57,14 +57,25 @@ export function sumLoadMiles(loads = []) {
   );
 }
 
+export function fuelEntryCost(f) {
+  const explicit = n(f?.total_cost ?? f?.cost);
+  if (explicit > 0) return explicit;
+  const gallons = n(f?.gallons);
+  const ppg = n(f?.price_per_gallon);
+  if (gallons > 0 && ppg > 0) return gallons * ppg;
+  return 0;
+}
+
 export function fuelTotals(fuelLogs = []) {
   return fuelLogs.reduce(
     (acc, f) => {
-      acc.gallons += n(f.gallons);
-      acc.cost += n(f.total_cost);
-      if (n(f.price_per_gallon) > 0 && n(f.gallons) > 0) {
-        acc.weightedPrice += n(f.price_per_gallon) * n(f.gallons);
-        acc.priceGallons += n(f.gallons);
+      const gallons = n(f.gallons);
+      const cost = fuelEntryCost(f);
+      acc.gallons += gallons;
+      acc.cost += cost;
+      if (n(f.price_per_gallon) > 0 && gallons > 0) {
+        acc.weightedPrice += n(f.price_per_gallon) * gallons;
+        acc.priceGallons += gallons;
       }
       return acc;
     },
@@ -204,7 +215,16 @@ export function buildUnitCostRow({
   const repairCost = workOrders
     .filter((w) => w.status === 'completed')
     .reduce((s, w) => s + n(w.total_cost), 0);
-  const grossLabor = payrollRecords.reduce(
+  // Prefer payroll tied to this unit; else payroll for drivers who ran delivered loads on it.
+  const driverIds = new Set(
+    delivered.map((l) => l.assigned_driver_id).filter(Boolean),
+  );
+  const scopedPayroll = payrollRecords.filter((p) => {
+    if (p.vehicle_id) return p.vehicle_id === vehicle?.id;
+    if (p.driver_id) return driverIds.has(p.driver_id);
+    return false;
+  });
+  const grossLabor = scopedPayroll.reduce(
     (s, p) => s + n(p.gross_pay ?? p.net_pay),
     0,
   );
@@ -366,9 +386,8 @@ export function buildCustomerCostSnapshot({
       loads: scopedLoads.filter((l) => l.assigned_vehicle_id === vehicle.id),
       fuelLogs: scopedFuel.filter((f) => f.vehicle_id === vehicle.id),
       workOrders: scopedWo.filter((w) => w.vehicle_id === vehicle.id),
-      payrollRecords: scopedPayroll.filter(
-        (p) => !p.vehicle_id || p.vehicle_id === vehicle.id,
-      ),
+      // buildUnitCostRow allocates by vehicle_id or drivers who ran delivered loads
+      payrollRecords: scopedPayroll,
     }),
   );
 

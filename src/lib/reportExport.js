@@ -31,7 +31,11 @@ export function filterRowsByColumns(reportId, rows, selectedKeys, getColumnsForR
     .map((c, i) => ({ key: c.key, i }))
     .filter(({ key }) => selectedKeys.includes(key))
     .map(({ i }) => i);
-  return rows.map(row => indices.map(i => row[i]));
+  return rows.map((row) => {
+    // Keep blank separator rows blank; only slice rows that look like data/header.
+    if (!row?.length) return row;
+    return indices.map((i) => row[i] ?? '');
+  });
 }
 
 export function buildReportFilename(baseFilename, dateFrom, dateTo, format = 'xlsx') {

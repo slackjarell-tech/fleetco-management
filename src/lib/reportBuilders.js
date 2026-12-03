@@ -393,54 +393,67 @@ export function buildReport(reportId, data, userMap, dateFrom, dateTo) {
           loads: fLoads.filter((l) => l.assigned_vehicle_id === v.id),
           fuelLogs: fFuel.filter((f) => f.vehicle_id === v.id),
           workOrders: fWorkOrders.filter((w) => w.vehicle_id === v.id),
-          payrollRecords: fPayroll.filter((p) => p.vehicle_id === v.id || p.customer_id === (v.customer_id || v.assigned_customer_id)),
+          payrollRecords: fPayroll,
         }),
       ).filter((r) => r.revenue > 0 || r.totalCost > 0 || r.milesTotal > 0);
       const kpis = buildFleetCostKpis(unitRows, {
         activeTrucks: unitRows.filter((r) => r.vehicle?.status === 'active').length || unitRows.length,
       });
-      const rows = [
-        ['Metric', 'Value', 'Healthy Benchmark'],
-        ['Gross Revenue', kpis.grossRevenue.toFixed(2), '—'],
-        ['Total Operating Cost', kpis.totalCost.toFixed(2), '—'],
-        ['Fixed Costs', kpis.fixedCosts.toFixed(2), '—'],
-        ['Variable Costs', kpis.variableCosts.toFixed(2), '—'],
-        ['Labor (burdened)', kpis.laborCost.toFixed(2), '25–32% of revenue (asset)'],
-        ['Fuel Cost', kpis.fuelCost.toFixed(2), '—'],
-        ['Net Fuel (after FSC)', kpis.netFuelCost.toFixed(2), '—'],
-        ['Repair / Maint Cost', kpis.repairCost.toFixed(2), '—'],
-        ['Net Profit', kpis.netProfit.toFixed(2), '—'],
-        ['Profit Margin %', kpis.profitMarginPct != null ? kpis.profitMarginPct.toFixed(1) : '—', '—'],
-        ['Operating Ratio %', kpis.operatingRatioPct != null ? kpis.operatingRatioPct.toFixed(1) : '—', '85–93%'],
-        ['Deadhead Ratio %', kpis.deadheadRatioPct != null ? kpis.deadheadRatioPct.toFixed(1) : '—', '<10% OTR / <15% regional'],
-        ['Fuel % of Revenue', kpis.fuelPctOfRevenuePct != null ? kpis.fuelPctOfRevenuePct.toFixed(1) : '—', '20–28%'],
-        ['Maintenance CPM', kpis.maintenanceCpm != null ? kpis.maintenanceCpm.toFixed(3) : '—', '$0.15–$0.25 / mi'],
-        ['True Cost per Mile', kpis.trueCostPerMile != null ? kpis.trueCostPerMile.toFixed(3) : '—', '—'],
-        ['Break-Even Loaded RPM', kpis.breakEvenLoadedRpm != null ? kpis.breakEvenLoadedRpm.toFixed(3) : '—', '—'],
-        ['Miles Loaded', kpis.milesLoaded, '—'],
-        ['Miles Deadhead', kpis.milesDeadhead, '—'],
-        ['Miles Total', kpis.milesTotal, '—'],
-        ['Revenue / Truck / Week (est.)', kpis.revenuePerTruckPerWeek != null ? kpis.revenuePerTruckPerWeek.toFixed(0) : '—', '$5,500–$7,500+'],
-      ];
-      const detail = [['Unit', 'Customer', 'Revenue', 'Total Cost', 'Profit', 'Margin %', 'OR %', 'CPM', 'Deadhead %', 'BE Loaded RPM', 'MPG']];
+      // Columnar unit rows so customers can customize which metrics to download.
+      const rows = [[
+        'Unit', 'Customer', 'Gross Revenue', 'Linehaul', 'FSC', 'Accessorials',
+        'Fuel Cost', 'Net Fuel', 'Repair Cost', 'Labor Cost', 'Fixed Cost', 'Total Cost',
+        'Net Profit', 'Margin %', 'Operating Ratio %', 'Loaded Miles', 'Deadhead Miles', 'Total Miles',
+        'Deadhead %', 'True CPM', 'Fuel CPM', 'Repair CPM', 'Labor CPM',
+        'Break-Even Loaded RPM', 'RPM All Miles', 'MPG', 'Fuel % of Revenue', 'Loads',
+      ]];
       unitRows.forEach((r) => {
-        detail.push([
+        rows.push([
           vLabel(r.vehicle?.id),
           cName(r.vehicle?.customer_id || r.vehicle?.assigned_customer_id),
           r.revenue.toFixed(2),
+          r.linehaul.toFixed(2),
+          r.fuelSurcharge.toFixed(2),
+          r.accessorials.toFixed(2),
+          r.fuelCost.toFixed(2),
+          r.netFuelCost.toFixed(2),
+          r.repairCost.toFixed(2),
+          r.laborCost.toFixed(2),
+          r.fixedCosts.toFixed(2),
           r.totalCost.toFixed(2),
           r.profit.toFixed(2),
           r.marginPct != null ? r.marginPct.toFixed(1) : '—',
           r.operatingRatio != null ? (r.operatingRatio * 100).toFixed(1) : '—',
-          r.cpm != null ? r.cpm.toFixed(3) : '—',
+          r.milesLoaded,
+          r.milesDeadhead,
+          r.milesTotal,
           r.deadheadPct != null ? r.deadheadPct.toFixed(1) : '—',
+          r.cpm != null ? r.cpm.toFixed(3) : '—',
+          r.fuelCpm != null ? r.fuelCpm.toFixed(3) : '—',
+          r.repairCpm != null ? r.repairCpm.toFixed(3) : '—',
+          r.laborCpm != null ? r.laborCpm.toFixed(3) : '—',
           r.breakEvenLoadedRpm != null ? r.breakEvenLoadedRpm.toFixed(3) : '—',
+          r.rpmAllMiles != null ? r.rpmAllMiles.toFixed(3) : '—',
           r.mpg != null ? r.mpg.toFixed(2) : '—',
+          r.fuelPctOfRevenue != null ? (r.fuelPctOfRevenue * 100).toFixed(1) : '—',
+          r.loadCount,
         ]);
       });
       rows.push([]);
-      rows.push(['— By Unit —']);
-      detail.forEach((row) => rows.push(row));
+      rows.push(['Fleet Totals / KPIs', '', kpis.grossRevenue.toFixed(2), '', '', '',
+        kpis.fuelCost.toFixed(2), kpis.netFuelCost.toFixed(2), kpis.repairCost.toFixed(2),
+        kpis.laborCost.toFixed(2), kpis.fixedCosts.toFixed(2), kpis.totalCost.toFixed(2),
+        kpis.netProfit.toFixed(2),
+        kpis.profitMarginPct != null ? kpis.profitMarginPct.toFixed(1) : '—',
+        kpis.operatingRatioPct != null ? kpis.operatingRatioPct.toFixed(1) : '—',
+        kpis.milesLoaded, kpis.milesDeadhead, kpis.milesTotal,
+        kpis.deadheadRatioPct != null ? kpis.deadheadRatioPct.toFixed(1) : '—',
+        kpis.trueCostPerMile != null ? kpis.trueCostPerMile.toFixed(3) : '—',
+        '', '', '',
+        kpis.breakEvenLoadedRpm != null ? kpis.breakEvenLoadedRpm.toFixed(3) : '—',
+        '', '',
+        kpis.fuelPctOfRevenuePct != null ? kpis.fuelPctOfRevenuePct.toFixed(1) : '—',
+        '']);
       return {
         rows,
         filename: 'Fleet_Cost_KPIs.xlsx',
@@ -738,9 +751,9 @@ export function buildReport(reportId, data, userMap, dateFrom, dateTo) {
           loads: fLoads.filter((l) => l.assigned_vehicle_id === v.id),
           fuelLogs: fFuel.filter((f) => f.vehicle_id === v.id),
           workOrders: fWorkOrders.filter((w) => w.vehicle_id === v.id),
-          payrollRecords: fPayroll.filter((p) => p.vehicle_id === v.id || p.customer_id === (v.customer_id || v.assigned_customer_id)),
+          payrollRecords: fPayroll,
         });
-        if (!(r.revenue > 0 || r.totalCost > 0)) return;
+        if (!(r.revenue > 0 || r.totalCost > 0 || r.milesTotal > 0)) return;
         rows.push([
           vLabel(v.id),
           cName(v.customer_id || v.assigned_customer_id),
