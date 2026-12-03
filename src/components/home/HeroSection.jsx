@@ -1,9 +1,9 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { HOME_IMAGES } from '@/lib/homeImages';
+import SandboxDemoEntry from '@/components/auth/SandboxDemoEntry';
 
-/** Centered courtyard hero — brand first, one idea, one CTA group. */
+/** Centered courtyard hero — brand first, one-click demo portals. */
 export default function HeroSection() {
   return (
     <section id="home" className="relative min-h-[100svh] flex items-center justify-center overflow-hidden">
@@ -44,26 +44,19 @@ export default function HeroSection() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65, delay: 0.4 }}
         >
-          Residential property management for people who live here — leasing, care, and a quiet portal.
+          Private demo — open a portal in one click. No password.
         </motion.p>
         <motion.div
-          className="flex flex-col sm:flex-row gap-3 justify-center"
+          className="max-w-sm mx-auto"
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.52 }}
         >
-          <a
-            href="#portal"
-            className="inline-flex justify-center items-center bg-[var(--gj-glow)] hover:bg-white text-[var(--gj-ink)] font-semibold text-base px-8 py-3.5 rounded-full transition-colors"
-          >
-            Try demo portals
-          </a>
-          <Link
-            to="/contact"
-            className="inline-flex justify-center items-center border border-white/50 hover:border-white text-white font-semibold text-base px-8 py-3.5 rounded-full transition-colors"
-          >
-            Find a home
-          </Link>
+          <SandboxDemoEntry
+            tone="dark"
+            roles={['tenant', 'property_manager']}
+            heading=""
+          />
         </motion.div>
       </div>
 

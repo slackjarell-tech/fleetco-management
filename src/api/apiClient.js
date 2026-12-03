@@ -177,6 +177,16 @@ const auth = {
     return result;
   },
 
+  /** GJ Rentals sandbox only — server uses generated/gitignored demo secret; client sends role only. */
+  async sandboxEnter(role) {
+    const result = await apiFetch('/auth/sandbox-enter', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    });
+    if (result.access_token) setToken(result.access_token);
+    return result;
+  },
+
   async register({ email, password }) {
     return apiFetch('/auth/register', {
       method: 'POST',

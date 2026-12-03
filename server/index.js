@@ -327,6 +327,73 @@ app.use(authMiddleware);
 
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
+/**
+ * Private GJ Rentals sandbox one-click entry.
+ * Requires ALLOW_SANDBOX_ONE_CLICK + GJ_RENTALS_SANDBOX + PRODUCT_BRAND=gj-rentals.
+ * Uses server-side generated/gitignored DEMO_DRIVER_PASSWORD — never sent to the client.
+ * start:prod leaves ALLOW_SANDBOX_ONE_CLICK unset/false.
+ */
+function sandboxOneClickEnabled() {
+  return (
+    process.env.ALLOW_SANDBOX_ONE_CLICK === 'true'
+    && process.env.GJ_RENTALS_SANDBOX === 'true'
+    && process.env.PRODUCT_BRAND === 'gj-rentals'
+  );
+}
+
+app.post('/api/auth/sandbox-enter', async (req, res) => {
+  if (!sandboxOneClickEnabled()) {
+    return res.status(403).json({ error: 'Sandbox one-click is disabled outside the GJ Rentals sandbox.' });
+  }
+  const roleKey = String(req.body?.role || '').trim().toLowerCase();
+  const ROLE_EMAILS = {
+    property_manager: 'landlord@gmail.com',
+    landlord: 'landlord@gmail.com',
+    tech: 'tech@demo.gjrentials.com',
+    tenant: 'tenant@gmail.com',
+  };
+  const email = ROLE_EMAILS[roleKey];
+  if (!email) {
+    return res.status(400).json({ error: 'Use role "property_manager", "tenant", or "tech".' });
+  }
+  const socketIp = String(req.socket?.remoteAddress || 'unknown');
+  const ipLimit = consumeRateLimit('sandbox-enter-ip', socketIp, { limit: 40, windowMs: 15 * 60 * 1000 });
+  if (!ipLimit.ok) {
+    res.set('Retry-After', String(ipLimit.retryAfterSec || 60));
+    return res.status(429).json({ error: 'Too many sandbox entry attempts. Try again later.' });
+  }
+
+  try {
+    const { ensureGjRentalsDemo } = await import('./seedGjRentals.js');
+    const { resolveSecretPassword } = await import('./demoCredentials.js');
+    ensureGjRentalsDemo();
+    const row = getUserRowByEmail(email);
+    if (!row?.password_hash) {
+      return res.status(503).json({ error: 'Demo account is not ready yet. Retry in a moment.' });
+    }
+    if (row.status === 'suspended') {
+      return res.status(403).json({ error: 'This demo account is suspended.' });
+    }
+    // Prove the account matches the server-side sandbox secret (never returned to the client).
+    const sandboxPassword = resolveSecretPassword('DEMO_DRIVER_PASSWORD');
+    if (!sandboxPassword || !bcrypt.compareSync(sandboxPassword, row.password_hash)) {
+      return res.status(503).json({ error: 'Sandbox demo credentials are not ready yet.' });
+    }
+    const user = findUserById(row.id);
+    const token = signToken(user.id);
+    return res.json({
+      access_token: token,
+      user,
+      must_change_password: false,
+      demo_role: roleKey === 'landlord' ? 'property_manager' : roleKey,
+      email,
+    });
+  } catch (err) {
+    console.error('[sandbox-enter]', err);
+    return res.status(500).json({ error: 'Could not start sandbox session.' });
+  }
+});
+
 app.post('/api/auth/login', (req, res) => {
   const email = (req.body.email || '').trim().toLowerCase();
   const { password } = req.body;
@@ -600,16 +667,13 @@ app.post('/api/auth/reset-password', (req, res) => {
 
 // Public settings (replaces Base44 public-settings check)
 app.get('/api/public-settings', (_req, res) => {
-  const sandboxDemo =
-    process.env.GJ_RENTALS_SANDBOX === 'true'
-    && process.env.PRODUCT_BRAND === 'gj-rentals';
   res.json({
     id: 'fleet-pulse',
     public_settings: {
       auth_required: false,
       site: getSiteSettings(),
-      /** When true, UI may show one-click buttons that still use /api/auth/login. */
-      sandbox_demo: sandboxDemo,
+      /** When true, UI shows one-click sandbox portal buttons (server grant; no passwords in client). */
+      sandbox_demo: sandboxOneClickEnabled(),
     },
   });
 });

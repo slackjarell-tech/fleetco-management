@@ -84,11 +84,11 @@ export default function Home() {
             Your home, one click away
           </motion.h2>
           <p className="text-white/90 text-lg leading-relaxed mb-8 max-w-md mx-auto">
-            Jump straight into a sandbox portal — property manager, tenant, or maintenance tech.
+            Private demo — one click opens a portal. No password.
           </p>
           <SandboxDemoEntry
             tone="dark"
-            roles={['property_manager', 'tenant', 'tech']}
+            roles={['tenant', 'property_manager']}
             heading=""
             className="max-w-sm mx-auto"
           />

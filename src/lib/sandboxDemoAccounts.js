@@ -1,28 +1,21 @@
 /**
- * GJ Rentals sandbox tryout accounts — used only for one-click UI that
- * submits normal /api/auth/login (email + password). No passwordless API.
- *
- * Password must match server DEMO_DRIVER_PASSWORD / sandbox seed.
+ * GJ Rentals sandbox tryout roles for one-click UI labels only.
+ * Passwords never live here — entry uses /api/auth/sandbox-enter.
  */
-export const SANDBOX_DEMO_PASSWORD = 'Temp1234';
-
 export const SANDBOX_DEMO_ACCOUNTS = {
   property_manager: {
     role: 'property_manager',
-    email: 'landlord@gmail.com',
-    label: 'Property manager',
-    driverMode: false,
-  },
-  tech: {
-    role: 'tech',
-    email: 'tech@demo.gjrentials.com',
-    label: 'Maintenance tech',
+    label: 'Landlord / Property manager',
     driverMode: false,
   },
   tenant: {
     role: 'tenant',
-    email: 'tenant@gmail.com',
-    label: 'Tenant',
+    label: 'Tenant portal',
     driverMode: true,
+  },
+  tech: {
+    role: 'tech',
+    label: 'Maintenance tech',
+    driverMode: false,
   },
 };

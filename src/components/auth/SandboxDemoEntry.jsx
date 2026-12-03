@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { completePortalLogin } from '@/components/auth/PortalLoginForm';
-import { SANDBOX_DEMO_ACCOUNTS, SANDBOX_DEMO_PASSWORD } from '@/lib/sandboxDemoAccounts';
+import { completeSandboxEnter } from '@/components/auth/PortalLoginForm';
+import { SANDBOX_DEMO_ACCOUNTS } from '@/lib/sandboxDemoAccounts';
 
 /**
- * One-click sandbox entry — fills demo email + password and posts to /api/auth/login.
- * Shown only when the API reports sandbox_demo (GJ Rentals sandbox start).
+ * One-click sandbox entry — calls server sandbox-enter (no passwords in the bundle).
+ * Shown only when public_settings.sandbox_demo is true.
  */
 export default function SandboxDemoEntry({
   tone = 'light',
@@ -42,9 +42,7 @@ export default function SandboxDemoEntry({
     setError('');
     setLoadingRole(key);
     try {
-      await completePortalLogin(account.email, SANDBOX_DEMO_PASSWORD, {
-        driverMode: account.driverMode,
-      });
+      await completeSandboxEnter(account.role, { driverMode: account.driverMode });
     } catch (err) {
       setError(err?.data?.error || err?.message || 'Could not start the demo session.');
       setLoadingRole(null);
@@ -89,7 +87,7 @@ export default function SandboxDemoEntry({
               }`}
             >
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              {busy ? 'Signing in…' : `Enter as ${account.label}`}
+              {busy ? 'Opening…' : account.label}
             </button>
           );
         })}
