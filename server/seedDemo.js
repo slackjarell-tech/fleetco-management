@@ -25,6 +25,22 @@ export const REVIEW_CUSTOMER_PORTAL = {
   companyName: 'Slack Demo Transport LLC',
 };
 
+/**
+ * bcrypt hash for the protected personal demo portal password.
+ * Used only when recreating/resetting slackjarell@gmail.com if REVIEW_DEMO_PASSWORD
+ * is not set on the host. Prefer setting REVIEW_DEMO_PASSWORD on Render.
+ * Plaintext is never stored in source.
+ */
+const PROTECTED_REVIEW_PASSWORD_HASH =
+  '$2b$10$WLsq9NVfvIINKDqMRYD7Be65HILYLCpP313/Ca6bjxNn0gjrq4LH2';
+
+function resolveReviewPortalPasswordHash({ forceReset = false, portalUser = null } = {}) {
+  const fromEnv = REVIEW_CUSTOMER_PORTAL.password;
+  if (fromEnv) return bcrypt.hashSync(fromEnv, 10);
+  if (forceReset || !portalUser) return PROTECTED_REVIEW_PASSWORD_HASH;
+  return null;
+}
+
 /** Shared demo password for all tester driver accounts (env / generated — never a fixed literal). */
 export function getDemoDriverPassword() {
   return resolveSecretPassword('DEMO_DRIVER_PASSWORD');
@@ -504,13 +520,16 @@ export function ensureReviewCustomerDemo(options = {}) {
   const truck = trucks[0];
   const trailer = vehicles.find((v) => v.unit_type === 'trailer');
 
-  const reviewPassword = REVIEW_CUSTOMER_PORTAL.password;
-  if (!reviewPassword) {
-    console.warn('[seed] Skipping review portal login — set REVIEW_DEMO_PASSWORD');
-  }
-  const hash = reviewPassword ? bcrypt.hashSync(reviewPassword, 10) : null;
   const sidebarModules = defaultSidebarModulesForRole('customer_owner');
   let portalUser = getUserRowByEmail(portalEmail);
+  const forcePasswordReset =
+    options?.forcePasswordReset === true
+    || process.env.REVIEW_DEMO_FORCE_PASSWORD_RESET === 'true'
+    || !portalUser;
+  const hash = resolveReviewPortalPasswordHash({ forceReset: forcePasswordReset, portalUser });
+  if (!hash && !portalUser) {
+    console.warn('[seed] Skipping review portal login — set REVIEW_DEMO_PASSWORD');
+  }
   if (hash) {
     if (!portalUser) {
       portalUser = createUser({
@@ -522,16 +541,30 @@ export function ensureReviewCustomerDemo(options = {}) {
         sidebarModules,
         phone: '(360) 952-1249',
       });
+      console.log(`[seed] Restored protected review portal login ${portalEmail}`);
     } else {
-      updateUser(portalUser.id, {
+      const patch = {
         full_name: REVIEW_CUSTOMER_PORTAL.fullName,
         role: 'customer_owner',
         customer_id: customer.id,
-        password_hash: hash,
         sidebar_modules: sidebarModules,
         status: 'active',
-      });
+      };
+      if (forcePasswordReset) {
+        patch.password_hash = hash;
+        console.log(`[seed] Reset password for protected review portal ${portalEmail}`);
+      }
+      updateUser(portalUser.id, patch);
+      portalUser = getUserRowByEmail(portalEmail);
     }
+  } else if (portalUser) {
+    updateUser(portalUser.id, {
+      full_name: REVIEW_CUSTOMER_PORTAL.fullName,
+      role: 'customer_owner',
+      customer_id: customer.id,
+      sidebar_modules: sidebarModules,
+      status: 'active',
+    });
   }
 
   if (portalUser) {
