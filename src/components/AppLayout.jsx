@@ -19,6 +19,7 @@ import { getBulkImportConfig } from '@/lib/bulkImportConfigs';
 import { CustomerProvider, useCustomerContext } from '@/lib/CustomerContext';
 import {
   canManageCustomerTeam,
+  canAccessFleetCommand,
   customerRoleLabel,
   defaultSidebarModulesForRole,
   isCustomerPortalUser,
@@ -52,11 +53,11 @@ const NAV_GROUPS = [
     items: [
       { label: 'Load Board', icon: Package, path: '/portal/loads' },
       { label: 'Payment Method', icon: CreditCard, path: '/portal/billing', brokerBilling: true },
-      { label: 'Fleet Command', icon: Map, path: '/portal/fleet-command' },
-      { label: 'Route Builder', icon: Route, path: '/portal/route-builder' },
-      { label: 'Route Dashboard', icon: Route, path: '/portal/route-dashboard' },
+      { label: 'Fleet Command', icon: Map, path: '/portal/fleet-command', customerDispatch: true },
+      { label: 'Route Builder', icon: Route, path: '/portal/route-builder', customerDispatch: true },
+      { label: 'Route Dashboard', icon: Route, path: '/portal/route-dashboard', customerDispatch: true },
       { label: 'My Delivery Route', icon: Route, path: '/portal/my-route' },
-      { label: 'Company Territories', icon: MapPin, path: '/portal/company-territories' },
+      { label: 'Company Territories', icon: MapPin, path: '/portal/company-territories', customerDispatch: true },
       { label: 'Navigation', icon: Navigation, path: '/portal/navigation', advancedOnly: true },
       { label: 'Fleet Map', icon: Map, path: '/portal/fleet-map', advancedOnly: true },
       { label: 'Yard Management', icon: Warehouse, path: '/portal/yard-management' },
@@ -338,7 +339,17 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
                 ? viewCustomerModules
                 : (modules && modules.length > 0 ? modules : null));
 
-            if (activeModuleFilter && !group.alwaysShow && !activeModuleFilter.includes(group.label)) return null;
+            const portalCanDispatch =
+              canAccessFleetCommand(user?.role) || isViewingAsCustomer;
+            const groupHasCustomerDispatch = group.items.some((i) => i.customerDispatch);
+            if (
+              activeModuleFilter
+              && !group.alwaysShow
+              && !activeModuleFilter.includes(group.label)
+              && !(portalCanDispatch && groupHasCustomerDispatch)
+            ) {
+              return null;
+            }
 
             const visibleItems = group.items.filter(item => {
               if (item.alwaysShow) return true;
@@ -352,6 +363,9 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
               if (item.customerBilling && user?.role === 'freight_broker') return false;
               if (item.brokerBilling && user?.role !== 'freight_broker') return false;
               if (item.advancedOnly && isCustomerPortalUser(user) && !isInternal) return false;
+
+              // Always surface Fleet Command + route tools for customer dispatch roles
+              if (item.customerDispatch && (isInternal || portalCanDispatch)) return true;
 
               if (isViewingAsCustomer) {
                 if (item.internalOnly || !isCustomerFacingPath(item.path)) return false;

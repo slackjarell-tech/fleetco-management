@@ -25,10 +25,10 @@ export const CUSTOMER_ROLE_LABELS = {
 
 export const DEFAULT_SIDEBAR_BY_CUSTOMER_ROLE = {
   customer_owner: ['Dashboard', 'Operations', 'Fleet', 'Maintenance', 'Drivers & Payroll', 'Compliance', 'Finance', 'Other'],
-  customer_hr: ['Dashboard', 'Drivers & Payroll', 'Maintenance', 'Compliance', 'Other'],
+  customer_hr: ['Dashboard', 'Operations', 'Drivers & Payroll', 'Maintenance', 'Compliance', 'Other'],
   customer_fleet_manager: ['Dashboard', 'Operations', 'Fleet', 'Maintenance', 'Drivers & Payroll', 'Compliance', 'Other'],
   customer_fleet_coordinator: ['Dashboard', 'Operations', 'Fleet', 'Drivers & Payroll', 'Other'],
-  customer_parts_manager: ['Dashboard', 'Maintenance', 'Fleet', 'Finance', 'Other'],
+  customer_parts_manager: ['Dashboard', 'Operations', 'Maintenance', 'Fleet', 'Finance', 'Other'],
   driver: ['Dashboard', 'Operations', 'Maintenance', 'Other'],
   user: ['Dashboard', 'Operations', 'Fleet', 'Maintenance', 'Drivers & Payroll', 'Compliance', 'Finance', 'Other'],
   freight_broker: ['Operations', 'Other'],
@@ -36,6 +36,19 @@ export const DEFAULT_SIDEBAR_BY_CUSTOMER_ROLE = {
 
 export function normalizeCustomerRole(role) {
   return role === CUSTOMER_LEGACY_ROLE ? 'customer_owner' : role;
+}
+
+/** Customer portal roles that can open Fleet Command dispatch. */
+export function canAccessFleetCommand(role) {
+  const r = normalizeCustomerRole(role);
+  return [
+    'customer_owner',
+    'customer_hr',
+    'customer_fleet_manager',
+    'customer_fleet_coordinator',
+    'customer_parts_manager',
+    'freight_broker',
+  ].includes(r);
 }
 
 export function isCustomerTeamRole(role) {

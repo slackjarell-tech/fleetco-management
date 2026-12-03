@@ -42,7 +42,7 @@ import LoadMarketplaceExecutive from './pages/LoadMarketplaceExecutive';
 import Messages from './pages/Messages';
 import Navigation from './pages/Navigation';
 import FleetPnL from './pages/FleetPnL';
-import PDCommandTower from './pages/PDCommandTower';
+import FleetCommand from './pages/FleetCommand';
 import MyDeliveryRoute from './pages/MyDeliveryRoute';
 import Payroll from './pages/Payroll';
 import RouteBuilder from './pages/RouteBuilder';
@@ -193,9 +193,8 @@ const AuthenticatedApp = () => {
           <Route path="messages" element={<Messages />} />
           <Route path="navigation" element={<Navigation />} />
           <Route path="fleetpnl" element={<FleetPnL />} />
-          <Route path="pd-command" element={<PDCommandTower />} />
-          <Route path="fleet-command" element={<PDCommandTower />} />
-          <Route path="fleet-command" element={<PDCommandTower />} />
+          <Route path="pd-command" element={<FleetCommand />} />
+          <Route path="fleet-command" element={<FleetCommand />} />
           <Route path="my-route" element={<MyDeliveryRoute />} />
           <Route path="payroll" element={<Payroll />} />
           <Route path="route-builder" element={<RouteBuilder />} />

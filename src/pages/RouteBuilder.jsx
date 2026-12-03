@@ -130,7 +130,7 @@ export default function RouteBuilder() {
     );
     setSaving(false);
     setSaved(true);
-    setTimeout(() => navigate('/portal/pd-command'), 1500);
+    setTimeout(() => navigate('/portal/fleet-command'), 1500);
   };
 
   if (loading) return (
@@ -151,7 +151,7 @@ export default function RouteBuilder() {
     <div className="p-6 max-w-4xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Link to="/portal/pd-command">
+        <Link to="/portal/fleet-command">
           <Button variant="ghost" size="icon"><ArrowLeft className="w-5 h-5" /></Button>
         </Link>
         <div>
@@ -349,7 +349,7 @@ export default function RouteBuilder() {
 
       {/* Save */}
       <div className="flex gap-3 pb-8">
-        <Link to="/portal/pd-command" className="flex-1">
+        <Link to="/portal/fleet-command" className="flex-1">
           <Button variant="outline" className="w-full">Cancel</Button>
         </Link>
         <Button

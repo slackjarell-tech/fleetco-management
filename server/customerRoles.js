@@ -38,11 +38,11 @@ export const ALL_NAV_MODULES = [
 
 export const DEFAULT_SIDEBAR_BY_CUSTOMER_ROLE = {
   customer_owner: ALL_NAV_MODULES,
-  customer_hr: ['Dashboard', 'Drivers & Payroll', 'Compliance', 'Other'],
+  customer_hr: ['Dashboard', 'Operations', 'Drivers & Payroll', 'Maintenance', 'Compliance', 'Other'],
   customer_fleet_manager: ['Dashboard', 'Operations', 'Fleet', 'Maintenance', 'Drivers & Payroll', 'Compliance', 'Other'],
-  customer_fleet_coordinator: ['Dashboard', 'Operations', 'Fleet', 'Other'],
-  customer_parts_manager: ['Dashboard', 'Maintenance', 'Fleet', 'Other'],
-  driver: ['Dashboard', 'Operations', 'Other'],
+  customer_fleet_coordinator: ['Dashboard', 'Operations', 'Fleet', 'Drivers & Payroll', 'Other'],
+  customer_parts_manager: ['Dashboard', 'Operations', 'Maintenance', 'Fleet', 'Finance', 'Other'],
+  driver: ['Dashboard', 'Operations', 'Maintenance', 'Other'],
   user: ALL_NAV_MODULES,
   freight_broker: ['Operations', 'Other'],
 };
@@ -61,7 +61,8 @@ export function isCustomerPortalUserRecord(user) {
 
 export function canManageCustomerTeam(role) {
   if (!role) return false;
-  return CUSTOMER_ASSIGN_ROLES.includes(normalizeCustomerRole(role)) || role === CUSTOMER_LEGACY_ROLE;
+  // Bare "user" is legacy owner only when normalized; keep assign roles explicit.
+  return CUSTOMER_ASSIGN_ROLES.includes(normalizeCustomerRole(role));
 }
 
 export function canEditCustomerVehicles(role) {
