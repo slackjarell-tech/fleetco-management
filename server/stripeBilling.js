@@ -513,14 +513,24 @@ export async function createCheckoutWithFallback(body, user) {
   const { requireLoadBoardFeeAcknowledgment } = await import('./loadBoardFeeAcknowledgment.js');
   requireLoadBoardFeeAcknowledgment(body);
 
+  // Never let a portal tenant bind Stripe checkout to another org.
+  const { isInternalRole } = await import('./entityScope.js');
+  const staff = isInternalRole(user?.role) || user?.role === 'owner';
+  let customerId = user?.customer_id || null;
+  if (staff && body.customerId) {
+    customerId = body.customerId;
+  } else if (!staff && body.customerId && body.customerId !== user?.customer_id) {
+    throw Object.assign(new Error('Forbidden customer for checkout'), { status: 403 });
+  }
+
   try {
     const stripeResult = await createStripeCheckoutSession({
       planName,
       billingTerm,
       priceId: body.priceId,
       user,
-      customerId: body.customerId,
-      email: body.email,
+      customerId,
+      email: staff ? body.email : (user?.email || body.email),
       loadBoardFeeAcknowledged: !!body.load_board_fee_acknowledged,
       unitCount,
       fleetSize: body.fleet_size,

@@ -1,64 +1,43 @@
-# Fleet Pulse Command
+# FleetCo Demo Review Sandbox
 
-Standalone fleet management portal for **Fleetco Management** — deployed at [fleetcomanagement.org](https://fleetcomanagement.org).
+Runnable **FleetCo Management** portal with seeded sample data for side-by-side review.
 
-See **[DEPLOYMENT.md](./DEPLOYMENT.md)** and **[DEPLOYMENT-IONOS.md](./DEPLOYMENT-IONOS.md)** for connecting **fleetcomanagement.org** (IONOS).
+Live production site: [fleetcomanagement.org](https://fleetcomanagement.org)
 
-## Prerequisites
+## Demo logins
 
-- Node.js 18+
+Passwords are **not stored in source**. Set them via environment variables (or let the sandbox generate them into the gitignored data directory when `ALLOW_GENERATED_DEMO_PASSWORDS=true`):
 
-## Setup
+| Role | Email | Password env |
+|------|-------|----------------|
+| Executive admin | `admin@fleetco.com` | `DEMO_ADMIN_PASSWORD` |
+| Fleet manager | `manager@fleetco.com` | `DEMO_DRIVER_PASSWORD` (shared demo staff seed) |
+| Customer portal | `slackjarell@gmail.com` | `REVIEW_DEMO_PASSWORD` |
+| Drivers | `driver1@fleetco.com` … `driver5@fleetco.com` | `DEMO_DRIVER_PASSWORD` |
+| Owner | `jarell.slack@fleetcomanagement.org` | `OWNER_BOOTSTRAP_PASSWORD` |
+
+Also set `JWT_SECRET` in any hosted environment.
+
+## Run locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-This starts:
+- Frontend (Vite) proxies `/api` to the Express server
+- Demo customers, vehicles, loads, and work orders seed automatically in development
 
-- **Frontend** at http://localhost:5173
-- **API server** at http://localhost:3001
+Production-style (built UI + API):
 
-## Default login
-
-| Email | Password |
-|-------|----------|
-| `admin@fleetco.com` | `admin123` |
-
-The admin user has the `executive` role with full portal access.
-
-## Project structure
-
-```
-src/          React frontend (Vite + Tailwind + shadcn/ui)
-server/       Express API, SQLite database, server-side functions
-server/data/  SQLite database (created on first run)
-server/uploads/  Uploaded files
+```bash
+npm run build
+npm start
 ```
 
-## Environment variables (optional)
+`npm start` enables demo seeding for this sandbox. Render production keeps demo seeding off via `render.yaml`.
 
-Create `.env` in the project root:
+## Stack
 
-```
-JWT_SECRET=your-production-secret
-PORT=3001
-APP_ORIGIN=http://localhost:5173
-```
-
-## Scripts
-
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Run frontend + API together |
-| `npm run dev:client` | Frontend only |
-| `npm run dev:server` | API only |
-| `npm run build` | Production frontend build |
-| `npm run preview` | Preview production build |
-
-## Notes
-
-- OTP codes are printed to the server console in development.
-- Google OAuth and Stripe checkout redirect to email registration in standalone mode.
-- LLM features return stub responses unless you configure an external AI provider.
+- `src/` — React frontend (Vite + Tailwind + shadcn/ui)
+- `server/` — Express API + JSON/Postgres datastore

@@ -6,12 +6,16 @@ import { getEntity, listEntities, listUsers } from './db.js';
 
 export const INTERNAL_ROLES = ['owner', 'executive', 'fleet_manager', 'fleet_coordinator'];
 
-/** Entity types with no customer linkage — visible in all scoped views. */
+/** Shared catalog entities — safe for scoped customer views (no PII / cross-tenant leads). */
 export const GLOBAL_ENTITY_TYPES = new Set([
   'FuelStation',
   'Vendor',
   'PartInventory',
   'ServiceTemplate',
+]);
+
+/** Internal/marketing entities — never visible to customer portal tenants. */
+export const INTERNAL_ONLY_ENTITY_TYPES = new Set([
   'Inquiry',
   'MarketingSocialPost',
   'MarketingScheduledCall',
@@ -23,7 +27,6 @@ export const GLOBAL_ENTITY_TYPES = new Set([
   'MarketingDailyDigest',
   'DomainEmail',
   'UsageFeedback',
-  'FuelStation',
 ]);
 
 export function isInternalRole(role) {
@@ -211,13 +214,33 @@ export function entityBelongsToCustomer(type, item, customerId, scopeIndex) {
 }
 
 export function filterEntitiesForContext(type, items, ctx, scopeIndex) {
-  if (!ctx?.customerId) return items;
+  // Non-internal users without a customer_id must not see cross-tenant data.
+  if (ctx?.mode === 'none') return [];
+  // Portal tenants never read marketing/inquiry/domain-email internals.
+  if (ctx?.mode === 'portal' && INTERNAL_ONLY_ENTITY_TYPES.has(type)) return [];
+  if (!ctx?.customerId) return items; // internal global view
+  if (INTERNAL_ONLY_ENTITY_TYPES.has(type)) return []; // impersonation still hides internals
   const index = scopeIndex || buildScopeIndex(ctx.customerId);
   return items.filter((item) => entityBelongsToCustomer(type, item, ctx.customerId, index));
 }
 
 export function assertEntityAccess(type, item, ctx, scopeIndex) {
-  if (!ctx?.customerId) return true;
+  if (ctx?.mode === 'none') {
+    const err = new Error('Access denied — account is not linked to an organization');
+    err.status = 403;
+    throw err;
+  }
+  if (ctx?.mode === 'portal' && INTERNAL_ONLY_ENTITY_TYPES.has(type)) {
+    const err = new Error('Access denied for this entity type');
+    err.status = 403;
+    throw err;
+  }
+  if (!ctx?.customerId) return true; // internal global view
+  if (INTERNAL_ONLY_ENTITY_TYPES.has(type)) {
+    const err = new Error('Access denied for this entity type');
+    err.status = 403;
+    throw err;
+  }
   if (!entityBelongsToCustomer(type, item, ctx.customerId, scopeIndex)) {
     const err = new Error('Access denied for this customer context');
     err.status = 403;
@@ -291,7 +314,8 @@ export function assertDeleteAllowed(type, ctx, actor) {
 }
 
 export function filterUsersForContext(users, ctx) {
-  if (!ctx?.customerId) return users;
+  if (ctx?.mode === 'none') return [];
+  if (!ctx?.customerId) return users; // internal global view
   return users.filter((u) => u.customer_id === ctx.customerId);
 }
 

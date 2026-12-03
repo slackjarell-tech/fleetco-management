@@ -13,17 +13,22 @@ import {
 import { computeNextDueDate } from './billing.js';
 import { defaultSidebarModulesForRole } from './customerRoles.js';
 import { stampCustomerNumber } from './entityNumbers.js';
+import { resolveSecretPassword } from './demoCredentials.js';
 
 /** Customer portal review account — full sidebar demo fleet for JaRell */
 export const REVIEW_CUSTOMER_PORTAL = {
   email: 'slackjarell@gmail.com',
   fullName: 'JaRell Slack',
-  password: process.env.REVIEW_DEMO_PASSWORD || 'DemoReview2026!',
+  get password() {
+    return resolveSecretPassword('REVIEW_DEMO_PASSWORD');
+  },
   companyName: 'Slack Demo Transport LLC',
 };
 
-/** Shared demo password for all tester driver accounts */
-export const DEMO_DRIVER_PASSWORD = 'demo123';
+/** Shared demo password for all tester driver accounts (env / generated — never a fixed literal). */
+export function getDemoDriverPassword() {
+  return resolveSecretPassword('DEMO_DRIVER_PASSWORD');
+}
 
 /** Five demo drivers for mobile app / field testing — safe to share publicly */
 export const DEMO_DRIVERS = [
@@ -46,9 +51,11 @@ function dateOnly(daysOffset = 0) {
   return d.toISOString().split('T')[0];
 }
 
-function ensureUser(email, { fullName, role, password = DEMO_DRIVER_PASSWORD }) {
+function ensureUser(email, { fullName, role, password }) {
   if (findUserByEmail(email)) return findUserByEmail(email);
-  const hash = bcrypt.hashSync(password, 10);
+  const resolved = password || getDemoDriverPassword();
+  if (!resolved) throw new Error(`Missing password to seed user ${email}`);
+  const hash = bcrypt.hashSync(resolved, 10);
   return createUser({ email, passwordHash: hash, fullName, role });
 }
 
@@ -60,7 +67,12 @@ export function ensureDemoDrivers(customerId = null) {
     listEntities('Customer')[0]?.id ||
     null;
 
-  const hash = bcrypt.hashSync(DEMO_DRIVER_PASSWORD, 10);
+  const driverPassword = getDemoDriverPassword();
+  if (!driverPassword) {
+    console.warn('[seed] Skipping demo drivers — set DEMO_DRIVER_PASSWORD');
+    return { customerId: demoCustomer, drivers: [] };
+  }
+  const hash = bcrypt.hashSync(driverPassword, 10);
   const sidebarModules = defaultSidebarModulesForRole('driver');
   const ensured = [];
 
@@ -100,7 +112,9 @@ export const PERSONAL_DRIVER = {
   fullName: 'JaRell Slack',
   employeeNumber: 'DRV-36001',
   phone: '3609521249',
-  password: process.env.PERSONAL_DRIVER_PASSWORD || 'FleetCo2026!',
+  get password() {
+    return resolveSecretPassword('PERSONAL_DRIVER_PASSWORD');
+  },
 };
 
 export function ensurePersonalDriver(customerId = null) {
@@ -111,6 +125,10 @@ export function ensurePersonalDriver(customerId = null) {
     null;
 
   const spec = PERSONAL_DRIVER;
+  if (!spec.password) {
+    console.warn('[seed] Skipping personal driver — set PERSONAL_DRIVER_PASSWORD');
+    return null;
+  }
   const hash = bcrypt.hashSync(spec.password, 10);
   const sidebarModules = defaultSidebarModulesForRole('driver');
   const existing = getUserRowByEmail(spec.email);
@@ -153,7 +171,7 @@ export function getDemoDriverLogins() {
     number: i + 1,
     name: d.fullName,
     email: d.email,
-    password: DEMO_DRIVER_PASSWORD,
+    password: undefined, // set via DEMO_DRIVER_PASSWORD env
     driverNumber: d.employeeNumber,
     loginUrl: 'https://fleetcomanagement.org/driver/login',
   }));
@@ -346,22 +364,21 @@ export function getReviewCustomerLogins() {
   return {
     customerPortal: {
       email: REVIEW_CUSTOMER_PORTAL.email,
-      password: REVIEW_CUSTOMER_PORTAL.password,
       loginUrl: 'https://fleetcomanagement.org/login',
       role: 'customer_owner',
       company: REVIEW_CUSTOMER_PORTAL.companyName,
-      note: 'Full customer sidebar — all modules enabled for review',
+      note: 'Password from REVIEW_DEMO_PASSWORD env (or generated sandbox secret)',
     },
     fleetcoOwner: {
       email: 'jarell.slack@fleetcomanagement.org',
       loginUrl: 'https://fleetcomanagement.org/login',
-      note: 'FleetCo owner — see all customers; local dev password FleetCo2026! unless changed on Render',
+      note: 'Password from OWNER_BOOTSTRAP_PASSWORD env (or generated sandbox secret)',
     },
     fleetcoExecutive: {
       email: 'admin@fleetco.com',
-      password: 'admin123',
       loginUrl: 'https://fleetcomanagement.org/login',
       role: 'executive',
+      note: 'Password from DEMO_ADMIN_PASSWORD env (or generated sandbox secret)',
     },
   };
 }
@@ -487,57 +504,71 @@ export function ensureReviewCustomerDemo(options = {}) {
   const truck = trucks[0];
   const trailer = vehicles.find((v) => v.unit_type === 'trailer');
 
-  const hash = bcrypt.hashSync(REVIEW_CUSTOMER_PORTAL.password, 10);
+  const reviewPassword = REVIEW_CUSTOMER_PORTAL.password;
+  if (!reviewPassword) {
+    console.warn('[seed] Skipping review portal login — set REVIEW_DEMO_PASSWORD');
+  }
+  const hash = reviewPassword ? bcrypt.hashSync(reviewPassword, 10) : null;
   const sidebarModules = defaultSidebarModulesForRole('customer_owner');
   let portalUser = getUserRowByEmail(portalEmail);
-  if (!portalUser) {
-    portalUser = createUser({
-      email: portalEmail,
-      passwordHash: hash,
-      fullName: REVIEW_CUSTOMER_PORTAL.fullName,
-      role: 'customer_owner',
-      customerId: customer.id,
-      sidebarModules,
-      phone: '(360) 952-1249',
-    });
-  } else {
-    updateUser(portalUser.id, {
-      full_name: REVIEW_CUSTOMER_PORTAL.fullName,
-      role: 'customer_owner',
-      customer_id: customer.id,
-      password_hash: hash,
-      sidebar_modules: sidebarModules,
-      status: 'active',
+  if (hash) {
+    if (!portalUser) {
+      portalUser = createUser({
+        email: portalEmail,
+        passwordHash: hash,
+        fullName: REVIEW_CUSTOMER_PORTAL.fullName,
+        role: 'customer_owner',
+        customerId: customer.id,
+        sidebarModules,
+        phone: '(360) 952-1249',
+      });
+    } else {
+      updateUser(portalUser.id, {
+        full_name: REVIEW_CUSTOMER_PORTAL.fullName,
+        role: 'customer_owner',
+        customer_id: customer.id,
+        password_hash: hash,
+        sidebar_modules: sidebarModules,
+        status: 'active',
+      });
+    }
+  }
+
+  if (portalUser) {
+    updateEntity('Customer', customer.id, {
+      user_id: portalUser.id,
+      has_portal_login: true,
+      portal_login_email: portalEmail,
+      contact_name: REVIEW_CUSTOMER_PORTAL.fullName,
     });
   }
 
-  updateEntity('Customer', customer.id, {
-    user_id: portalUser.id,
-    has_portal_login: true,
-    portal_login_email: portalEmail,
-    contact_name: REVIEW_CUSTOMER_PORTAL.fullName,
-  });
-
   const reviewDriverEmail = 'slackdemo.driver@fleetco.com';
-  const driverHash = bcrypt.hashSync(DEMO_DRIVER_PASSWORD, 10);
+  const reviewDriverPassword = getDemoDriverPassword();
+  if (!reviewDriverPassword) {
+    console.warn('[seed] Skipping review driver — set DEMO_DRIVER_PASSWORD');
+  }
+  const driverHash = reviewDriverPassword ? bcrypt.hashSync(reviewDriverPassword, 10) : null;
   let reviewDriver = getUserRowByEmail(reviewDriverEmail);
-  if (!reviewDriver) {
-    reviewDriver = createUser({
-      email: reviewDriverEmail,
-      passwordHash: driverHash,
-      fullName: 'Slack Demo Driver',
-      role: 'driver',
-      customerId: customer.id,
-      employeeNumber: 'DRV-88001',
-      sidebarModules: defaultSidebarModulesForRole('driver'),
-    });
-  } else {
-    updateUser(reviewDriver.id, {
-      customer_id: customer.id,
-      role: 'driver',
-      password_hash: driverHash,
-      status: 'active',
-    });
+  if (driverHash) {
+    if (!reviewDriver) {
+      reviewDriver = createUser({
+        email: reviewDriverEmail,
+        passwordHash: driverHash,
+        fullName: 'Slack Demo Driver',
+        role: 'driver',
+        customerId: customer.id,
+        employeeNumber: 'DRV-88001',
+        sidebarModules: defaultSidebarModulesForRole('driver'),
+      });
+    } else {
+      updateUser(reviewDriver.id, {
+        customer_id: customer.id,
+        role: 'driver',
+        password_hash: driverHash,
+        status: 'active',
+      });
+    }
   }
 
   let added = 0;
@@ -1013,7 +1044,7 @@ function seedCoreDemoData() {
     vehicles: vehicleRecords.length,
     workOrders: workOrders.length,
     loads: loads.length,
-    demoLogins: 'manager@fleetco.com / demo123, driver1@fleetco.com … driver5@fleetco.com / demo123',
+    demoLogins: 'manager@fleetco.com + drivers (passwords from DEMO_DRIVER_PASSWORD / generated secrets)',
   });
 }
 

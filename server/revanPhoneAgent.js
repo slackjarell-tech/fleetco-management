@@ -1,5 +1,5 @@
 /**
- * Phone / SMS agent turns — two-way Jarvis like Luke's live call demo.
+ * Phone / SMS agent turns — requires PIN second factor (caller ID alone is not enough).
  */
 import { filterUsers } from './db.js';
 import { normalizeE164 } from './twilioClient.js';
@@ -16,9 +16,21 @@ export function findExecutiveByPhone(phone) {
   );
   const match = execs.find((u) => normalizeE164(u.phone) === target);
   if (match) return match;
-  const env = normalizeE164(process.env.REVAN_EXECUTIVE_PHONE);
-  if (env && env === target && execs.length) return execs[0];
-  return execs[0] || null;
+  return null;
+}
+
+/** Shared voice/SMS PIN — required before tools run. Unset = phone channels refuse agent access. */
+export function getRevanAccessPin() {
+  const pin = String(process.env.REVAN_ACCESS_PIN || '').trim();
+  if (!/^\d{4,8}$/.test(pin)) return null;
+  return pin;
+}
+
+export function verifyRevanAccessPin(digits) {
+  const expected = getRevanAccessPin();
+  if (!expected) return false;
+  const got = String(digits || '').replace(/\D/g, '');
+  return got === expected;
 }
 
 function shortForVoice(text, max = 420) {
@@ -27,13 +39,37 @@ function shortForVoice(text, max = 420) {
   return `${spoken.slice(0, max - 3)}...`;
 }
 
-export async function revanTurnFromUtterance(user, utterance, { channel = 'voice' } = {}) {
+/**
+ * Read-only reply when PIN is not verified — never run agent tools.
+ */
+export function revanUnauthenticatedReply(channel = 'voice') {
+  const content =
+    channel === 'sms'
+      ? 'Revan: send your access PIN as the first message (digits only), then your request.'
+      : 'Please enter your Revan access PIN using the keypad, then ask your question.';
+  return {
+    content,
+    spoken: content,
+    messages: [],
+    authenticated: false,
+  };
+}
+
+export async function revanTurnFromUtterance(user, utterance, { channel = 'voice', pinVerified = false } = {}) {
   const text = String(utterance || '').trim();
   if (!user) {
     return {
       content: 'Revan could not verify your executive account.',
       spoken: 'Revan could not verify your executive account.',
       messages: [],
+      authenticated: false,
+    };
+  }
+
+  if (!pinVerified || !getRevanAccessPin()) {
+    return {
+      ...revanUnauthenticatedReply(channel),
+      authenticated: false,
     };
   }
 
@@ -78,12 +114,12 @@ export async function revanTurnFromUtterance(user, utterance, { channel = 'voice
 
   const spoken = shortForVoice(
     assistantMessage?.spoken || assistantContent,
-    channel === 'sms' ? 1400 : 420,
   );
 
   return {
     content: assistantContent,
     spoken,
-    messages: [...messages, { role: 'assistant', content: assistantContent }],
+    messages,
+    authenticated: true,
   };
 }

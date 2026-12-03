@@ -1,9 +1,6 @@
 /**
  * Transactional email via Resend (set RESEND_API_KEY on the server).
  */
-import fs from 'fs';
-import path from 'path';
-
 const SANDBOX_FROM = 'FleetCo Management <onboarding@resend.dev>';
 
 function normalizeEnv(value) {
@@ -119,8 +116,10 @@ export async function sendEmail({ to, subject, html, text, attachments = [], cc,
   }
 }
 
-export function fileAttachment(filePath, filename) {
-  const abs = path.resolve(filePath);
-  if (!fs.existsSync(abs)) throw new Error(`Attachment not found: ${abs}`);
-  return { filename: filename || path.basename(abs), content: fs.readFileSync(abs) };
+/**
+ * Disabled — never read caller-supplied filesystem paths for email attachments.
+ * Kept as an exported stub so accidental imports fail closed.
+ */
+export function fileAttachment() {
+  throw new Error('fileAttachment is disabled');
 }

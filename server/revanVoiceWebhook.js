@@ -1,9 +1,17 @@
 /**
  * Twilio voice + SMS webhooks — inbound/outbound two-way Jarvis calls.
+ * Caller ID alone is not enough: a numeric access PIN must be verified first.
  */
 import jwt from 'jsonwebtoken';
-import { findExecutiveByPhone, revanTurnFromUtterance } from './revanPhoneAgent.js';
-import { twilioConfigured, getTwilioFromNumber, escapeXml, placeVoiceCallUrl } from './twilioClient.js';
+import {
+  findExecutiveByPhone,
+  getRevanAccessPin,
+  revanTurnFromUtterance,
+  revanUnauthenticatedReply,
+  verifyRevanAccessPin,
+} from './revanPhoneAgent.js';
+import { twilioConfigured, escapeXml } from './twilioClient.js';
+import { getJwtSecret } from './jwtSecret.js';
 
 const callSessions = new Map();
 
@@ -37,12 +45,25 @@ function apiBase(req) {
   return host ? `${proto}://${host}` : '';
 }
 
-function gatherUrl(req, extra = '') {
-  return `${apiBase(req)}/api/twilio/revan/voice/gather${extra}`;
+function gatherUrl(req, callSid, mode = 'speech') {
+  const q = new URLSearchParams();
+  if (callSid) q.set('CallSid', callSid);
+  if (mode === 'dtmf') q.set('pin', '1');
+  return `${apiBase(req)}/api/twilio/revan/voice/gather?${q.toString()}`;
+}
+
+function twimlPinPrompt(req, callSid) {
+  const action = gatherUrl(req, callSid, 'dtmf');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Say voice="${voiceName()}">This is Revan. Enter your access PIN, then press pound.</Say>
+  <Gather input="dtmf" numDigits="8" finishOnKey="#" action="${escapeXml(action)}" method="POST" timeout="12" />
+  <Say voice="${voiceName()}">No PIN received. Goodbye.</Say>
+</Response>`;
 }
 
 function twimlGatherSay(spoken, req, callSid) {
-  const action = gatherUrl(req, callSid ? `?CallSid=${encodeURIComponent(callSid)}` : '');
+  const action = gatherUrl(req, callSid, 'speech');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Say voice="${voiceName()}">${escapeXml(spoken)}</Say>
@@ -52,14 +73,12 @@ function twimlGatherSay(spoken, req, callSid) {
 }
 
 export function signRevanOutboundToken(userId) {
-  const secret = process.env.JWT_SECRET || 'fleet-pulse-dev-secret-change-in-production';
-  return jwt.sign({ sub: userId, purpose: 'revan_outbound_voice' }, secret, { expiresIn: '15m' });
+  return jwt.sign({ sub: userId, purpose: 'revan_outbound_voice' }, getJwtSecret(), { expiresIn: '15m' });
 }
 
 export function verifyRevanOutboundToken(token) {
-  const secret = process.env.JWT_SECRET || 'fleet-pulse-dev-secret-change-in-production';
   try {
-    const payload = jwt.verify(token, secret);
+    const payload = jwt.verify(token, getJwtSecret());
     if (payload.purpose !== 'revan_outbound_voice') return null;
     return payload.sub;
   } catch {
@@ -71,7 +90,7 @@ function sessionForCall(callSid, from) {
   let s = callSessions.get(callSid);
   if (!s) {
     const user = findExecutiveByPhone(from);
-    s = { user, started: Date.now() };
+    s = { user, started: Date.now(), pinVerified: false };
     callSessions.set(callSid, s);
     setTimeout(() => callSessions.delete(callSid), 45 * 60 * 1000);
   }
@@ -84,6 +103,10 @@ export async function handleRevanVoiceInbound(req, res) {
     res.send(`<Response><Say>Revan phone line is not configured yet.</Say></Response>`);
     return;
   }
+  if (!getRevanAccessPin()) {
+    res.send(`<Response><Say>Revan phone access is locked until an access PIN is configured.</Say></Response>`);
+    return;
+  }
   const from = req.body?.From || '';
   const callSid = req.body?.CallSid || '';
   const user = findExecutiveByPhone(from);
@@ -92,8 +115,7 @@ export async function handleRevanVoiceInbound(req, res) {
     return;
   }
   sessionForCall(callSid, from);
-  const greeting = `Hi, this is Revan. How may I help you today, ${user.full_name?.split(' ')[0] || 'Sir'}?`;
-  res.send(twimlGatherSay(greeting, req, callSid));
+  res.send(twimlPinPrompt(req, callSid));
 }
 
 export async function handleRevanVoiceOutbound(req, res) {
@@ -103,23 +125,47 @@ export async function handleRevanVoiceOutbound(req, res) {
     res.send(`<Response><Say>Revan call authorization failed.</Say></Response>`);
     return;
   }
+  if (!getRevanAccessPin()) {
+    res.send(`<Response><Say>Revan phone access is locked until an access PIN is configured.</Say></Response>`);
+    return;
+  }
   const { findUserById } = await import('./db.js');
   const user = findUserById(userId);
   const callSid = req.body?.CallSid || req.query?.CallSid || '';
-  if (user) sessionForCall(callSid, user.phone);
-  const greet = user
-    ? `Revan calling. Good ${new Date().getHours() < 12 ? 'morning' : 'evening'}, ${user.full_name?.split(' ')[0] || 'Sir'}. What would you like to know?`
-    : 'Revan online.';
-  res.send(twimlGatherSay(greet, req, callSid));
+  if (user) {
+    const s = sessionForCall(callSid, user.phone);
+    s.user = user;
+    s.pinVerified = false;
+  }
+  res.send(twimlPinPrompt(req, callSid));
 }
 
 export async function handleRevanVoiceGather(req, res) {
   res.type('text/xml');
   const speech = (req.body?.SpeechResult || '').trim();
+  const digits = String(req.body?.Digits || '').replace(/\D/g, '');
   const callSid = req.body?.CallSid || req.query?.CallSid || '';
   const from = req.body?.From || '';
+  const awaitingPin = req.query?.pin === '1' || (!!digits && !speech);
   const session = sessionForCall(callSid, from);
   const user = session?.user || findExecutiveByPhone(from);
+
+  if (awaitingPin || (!session.pinVerified && digits)) {
+    if (verifyRevanAccessPin(digits)) {
+      session.pinVerified = true;
+      const greet = `PIN accepted. How may I help you today, ${user?.full_name?.split(' ')[0] || 'Sir'}?`;
+      res.send(twimlGatherSay(greet, req, callSid));
+      return;
+    }
+    res.send(`<Response><Say voice="${voiceName()}">Incorrect PIN. Goodbye.</Say></Response>`);
+    callSessions.delete(callSid);
+    return;
+  }
+
+  if (!session.pinVerified) {
+    res.send(twimlPinPrompt(req, callSid));
+    return;
+  }
 
   if (!speech) {
     res.send(twimlGatherSay('I did not catch that. Please repeat.', req, callSid));
@@ -133,7 +179,10 @@ export async function handleRevanVoiceGather(req, res) {
   }
 
   try {
-    const turn = await revanTurnFromUtterance(user, speech, { channel: 'voice' });
+    const turn = await revanTurnFromUtterance(user, speech, {
+      channel: 'voice',
+      pinVerified: !!session.pinVerified,
+    });
     res.send(twimlGatherSay(turn.spoken, req, callSid));
   } catch (err) {
     console.error('[revan voice gather]', err.message);
@@ -141,51 +190,57 @@ export async function handleRevanVoiceGather(req, res) {
   }
 }
 
+const smsPinSessions = new Map();
+
 export async function handleRevanSmsInbound(req, res) {
   res.type('text/xml');
   const body = (req.body?.Body || '').trim();
   const from = req.body?.From || '';
-  const user = findExecutiveByPhone(from);
   if (!body) {
     res.send('<Response></Response>');
     return;
   }
+  if (!getRevanAccessPin()) {
+    res.send('<Response><Message>Revan SMS is locked until an access PIN is configured.</Message></Response>');
+    return;
+  }
+  const user = findExecutiveByPhone(from);
   if (!user) {
     res.send('<Response><Message>Revan: unknown number. Add your phone in the FleetCo portal under Revan.</Message></Response>');
     return;
   }
+
+  const key = normalizeSmsKey(from);
+  let session = smsPinSessions.get(key);
+  if (!session) {
+    session = { pinVerified: false, started: Date.now() };
+    smsPinSessions.set(key, session);
+    setTimeout(() => smsPinSessions.delete(key), 45 * 60 * 1000);
+  }
+
+  const digitsOnly = body.replace(/\D/g, '');
+  if (!session.pinVerified) {
+    if (verifyRevanAccessPin(digitsOnly) && digitsOnly.length >= 4) {
+      session.pinVerified = true;
+      res.send('<Response><Message>Revan: PIN accepted. Send your request.</Message></Response>');
+      return;
+    }
+    const hint = revanUnauthenticatedReply('sms');
+    res.send(`<Response><Message>${escapeXml(hint.content)}</Message></Response>`);
+    return;
+  }
+
   try {
-    const turn = await revanTurnFromUtterance(user, body, { channel: 'sms' });
+    const turn = await revanTurnFromUtterance(user, body, {
+      channel: 'sms',
+      pinVerified: true,
+    });
     res.send(`<Response><Message>${escapeXml(turn.spoken.slice(0, 1500))}</Message></Response>`);
   } catch (err) {
     res.send('<Response><Message>Revan: temporary error. Try again shortly.</Message></Response>');
   }
 }
 
-export function getInboundJarvisLineStatus() {
-  const from = getTwilioFromNumber();
-  return {
-    inbound_number: from,
-    inbound_instructions: from
-      ? `Call or text ${from} from your saved executive mobile to talk to Revan live.`
-      : null,
-    webhooks: {
-      voice: '/api/twilio/revan/voice',
-      voice_gather: '/api/twilio/revan/voice/gather',
-      sms: '/api/twilio/revan/sms',
-    },
-  };
-}
-
-export async function placeInteractiveOutboundCall(user, req) {
-  const token = signRevanOutboundToken(user.id);
-  const base = apiBase(req) || (process.env.PUBLIC_APP_URL || '').replace(/\/$/, '');
-  if (!base) {
-    return { placed: false, reason: 'no_public_url' };
-  }
-  const url = `${base}/api/twilio/revan/voice/outbound?token=${encodeURIComponent(token)}`;
-  const { resolveExecutivePhone } = await import('./revanComms.js');
-  const to = resolveExecutivePhone(user);
-  if (!to) return { placed: false, reason: 'no_phone' };
-  return placeVoiceCallUrl({ to, url });
+function normalizeSmsKey(from) {
+  return String(from || '').replace(/\D/g, '') || 'unknown';
 }

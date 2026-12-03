@@ -55,15 +55,27 @@ function buildAchCsvRows(customerId, records) {
 
 export function initiateDirectDeposit(user, { customer_id, payroll_record_ids, note }) {
   assertCanDisburse(user);
-  const customerId = customer_id || user.customer_id;
+
+  // Non-internal users may only disburse for their own organization.
+  let customerId;
+  if (!isInternalRole(user.role)) {
+    if (!user.customer_id) throw new Error('Your account is not linked to an organization');
+    if (customer_id && customer_id !== user.customer_id) {
+      throw new Error('You can only initiate direct deposit for your own organization');
+    }
+    customerId = user.customer_id;
+  } else {
+    customerId = customer_id || user.customer_id;
+  }
   if (!customerId) throw new Error('customer_id required');
 
   const ids = payroll_record_ids || [];
   if (!ids.length) throw new Error('payroll_record_ids required');
 
   const records = ids.map((id) => getEntity('PayrollRecord', id)).filter(Boolean);
-  const scoped = records.filter((r) => !r.customer_id || r.customer_id === customerId);
-  if (scoped.length !== records.length) {
+  // Require every record to belong to the resolved customer (no blank customer_id bypass).
+  const scoped = records.filter((r) => r.customer_id === customerId);
+  if (!records.length || scoped.length !== records.length) {
     throw new Error('One or more payroll records are outside your organization');
   }
 

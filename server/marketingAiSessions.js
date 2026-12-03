@@ -8,10 +8,17 @@ const MAX_MESSAGE_LENGTH = 2000;
 const CONVERSATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 function guestKey(req) {
+  // Quota key is socket IP only — client X-Marketing-Guest must not reset limits.
+  const socketIp = String(req.socket?.remoteAddress || req.ip || 'unknown');
+  return `sock:${socketIp}`;
+}
+
+/** Stable conversation ownership id (IP + optional guest header). Not used for rate limits. */
+function conversationGuestId(req) {
+  const socketIp = String(req.socket?.remoteAddress || req.ip || 'unknown');
   const header = (req.headers['x-marketing-guest'] || '').trim();
-  if (header && header.length >= 8 && header.length <= 64) return header;
-  const ip = req.ip || req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 'unknown';
-  return `ip:${ip}`;
+  const guest = header && header.length >= 8 && header.length <= 64 ? header : 'anon';
+  return `sock:${socketIp}|guest:${guest}`;
 }
 
 function checkRateLimit(key) {
@@ -24,6 +31,10 @@ function checkRateLimit(key) {
   bucket.count += 1;
   rateBuckets.set(key, bucket);
   return bucket.count <= MAX_MESSAGES_PER_HOUR;
+}
+
+export function consumePublicGuideQuota(key) {
+  return checkRateLimit(key || 'anon');
 }
 
 function pruneOldConversations() {
@@ -89,8 +100,8 @@ export function savePublicMarketingConversation(conversation) {
 }
 
 export function appendPublicMessage(req, conversationId, content) {
-  const guestId = guestKey(req);
-  if (!checkRateLimit(guestId)) {
+  const quotaKey = guestKey(req);
+  if (!checkRateLimit(quotaKey)) {
     return { error: 'Too many messages — please wait an hour or use our contact form.', status: 429 };
   }
 
@@ -100,6 +111,7 @@ export function appendPublicMessage(req, conversationId, content) {
     return { error: `Message too long (max ${MAX_MESSAGE_LENGTH} characters)`, status: 400 };
   }
 
+  const guestId = conversationGuestId(req);
   const conversation = getPublicMarketingConversation(conversationId, guestId);
   if (!conversation) return { error: 'Conversation not found', status: 404 };
 
@@ -164,4 +176,4 @@ export function appendPortalAgentMessage(userId, conversationId, content) {
   return { conversation };
 }
 
-export { guestKey };
+export { guestKey, conversationGuestId };

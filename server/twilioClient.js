@@ -1,6 +1,7 @@
 /**
  * Shared Twilio SMS + voice (used by Revan Jarvis outbound calls).
  */
+import crypto from 'crypto';
 
 function normalizeE164(raw) {
   const s = String(raw || '').trim();
@@ -137,3 +138,53 @@ export async function placeVoiceCallUrl({ to, url }) {
 }
 
 export { normalizeE164 };
+
+/** Build the absolute URL Twilio used when signing the request. */
+export function twilioRequestUrl(req) {
+  const envBase = (process.env.PUBLIC_APP_URL || process.env.APP_ORIGIN || '').replace(/\/$/, '');
+  if (envBase) return `${envBase}${req.originalUrl || req.url || ''}`;
+  const host = req.get?.('host');
+  const proto = (req.get?.('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  if (!host) return null;
+  return `${proto}://${host}${req.originalUrl || req.url || ''}`;
+}
+
+/**
+ * Validate X-Twilio-Signature. Returns false when Twilio is not configured
+ * or the signature is missing/invalid — callers must reject the request.
+ */
+export function validateTwilioSignature(req) {
+  const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+  if (!authToken) return false;
+
+  const signature = req.get?.('X-Twilio-Signature') || req.get?.('x-twilio-signature');
+  if (!signature || typeof signature !== 'string') return false;
+
+  const url = twilioRequestUrl(req);
+  if (!url) return false;
+
+  const params = req.body && typeof req.body === 'object' ? req.body : {};
+  let data = url;
+  for (const key of Object.keys(params).sort()) {
+    const value = params[key];
+    data += key + (value == null ? '' : String(value));
+  }
+
+  const expected = crypto.createHmac('sha1', authToken).update(Buffer.from(data, 'utf8')).digest('base64');
+  try {
+    const a = Buffer.from(expected);
+    const b = Buffer.from(signature);
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+/** Express middleware — reject unsigned Twilio webhooks. */
+export function requireTwilioSignature(req, res, next) {
+  if (!validateTwilioSignature(req)) {
+    return res.status(403).type('text/plain').send('Forbidden');
+  }
+  return next();
+}

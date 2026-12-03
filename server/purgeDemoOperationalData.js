@@ -1,6 +1,6 @@
 /**
  * Remove demo fleet/ops/marketing junk while preserving:
- * - Real Customer records
+ * - Customer records
  * - Customer portal logins
  * - Owner / admin / staff logins
  * - DomainEmail for @fleetcomanagement.org
@@ -13,17 +13,7 @@ import {
   listEntities,
 } from './db.js';
 import { getMemoryStore, scheduleSave } from './storePersist.js';
-
-const MASTER_OWNER_EMAIL = 'jarell.slack@fleetcomanagement.org';
-const LEGACY_OWNER_EMAILS = new Set([
-  'jarrell@fleetcomanagement.org',
-  'jarell@fleetcomanagement.org',
-]);
-
-function isMasterOwnerEmail(email) {
-  const n = String(email || '').trim().toLowerCase();
-  return n === MASTER_OWNER_EMAIL || LEGACY_OWNER_EMAILS.has(n);
-}
+import { isMasterOwnerEmail, MASTER_OWNER_EMAIL } from './ownerAccess.js';
 
 /** Entity types that are operational / seeded demo noise. */
 const PURGE_ENTITY_TYPES = new Set([
@@ -83,7 +73,6 @@ const PURGE_ENTITY_TYPES = new Set([
   'Inquiry',
   'PaymentReminder',
 ]);
-
 const KEEP_ENTITY_TYPES = new Set([
   'Customer',
   'PendingAccount',
@@ -125,7 +114,7 @@ function isDemoCustomerRecord(data = {}) {
   const email = String(data.email || data.portal_login_email || '').trim().toLowerCase();
   if (DEMO_CUSTOMER_NAMES.has(name)) return true;
   if (email && DEMO_CUSTOMER_EMAILS.has(email)) return true;
-  if (name.toLowerCase() === 'test' && email === 'slackjarell@gmail.com') return true;
+  if (/demo/i.test(name) && /transport|freight|haulers|logistics/i.test(name)) return true;
   return false;
 }
 
@@ -134,6 +123,7 @@ function isDemoOnlyUser(user, demoCustomerIds = new Set()) {
   if (!email) return false;
   if (isMasterOwnerEmail(email) || email === 'admin@fleetco.com') return false;
   if (user?.role === 'owner') return false;
+  // Keep real staff accounts (executive / fleet_manager / fleet_coordinator)
   if (['executive', 'fleet_manager', 'fleet_coordinator'].includes(user.role) && !user.customer_id) {
     return false;
   }
@@ -141,6 +131,7 @@ function isDemoOnlyUser(user, demoCustomerIds = new Set()) {
   if (/^demo\b/i.test(String(user.full_name || ''))) return true;
   if (String(user.id || '').startsWith('sim_')) return true;
   if (user.customer_id && demoCustomerIds.has(user.customer_id)) return true;
+  // Always keep real customer portal logins tied to non-demo orgs
   return false;
 }
 
@@ -160,7 +151,9 @@ function keepEntityRow(row, demoCustomerIds = new Set()) {
     return true;
   }
   if (PURGE_ENTITY_TYPES.has(row.entity_type)) return false;
+  // Drop leftovers that belonged to purged demo orgs
   if (row.data?.customer_id && demoCustomerIds.has(row.data.customer_id)) return false;
+  // Unknown types: keep if they look customer-scoped, else purge
   if (row.data?.customer_id) return true;
   return false;
 }
@@ -180,11 +173,6 @@ export function purgeDemoOperationalData() {
       .filter((row) => row.entity_type === 'Customer' && isDemoCustomerRecord(row.data || {}))
       .map((row) => row.id),
   );
-
-  // Also catch customers loaded via listEntities when row shape differs
-  for (const customer of listEntities('Customer')) {
-    if (isDemoCustomerRecord(customer)) demoCustomerIds.add(customer.id);
-  }
 
   for (const row of entities) {
     if (keepEntityRow(row, demoCustomerIds)) continue;

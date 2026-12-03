@@ -143,7 +143,7 @@ export default function RouteBuilder() {
     <div className="flex flex-col items-center justify-center h-64 gap-4">
       <CheckCircle2 className="w-16 h-16 text-green-500" />
       <div className="text-xl font-black text-slate-800">Route Created!</div>
-      <p className="text-slate-500 text-sm">Redirecting to Command Tower…</p>
+      <p className="text-slate-500 text-sm">Redirecting to Fleet Command…</p>
     </div>
   );
 

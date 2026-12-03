@@ -6,6 +6,7 @@ import {
   assertVehicleUnitCompliance,
   resolveVehicleCustomerIdFromPayload,
 } from './vehicleUnitLimits.js';
+import { sanitizeCustomerWrite } from './customerEntityGuard.js';
 
 const INTERNAL_EMPLOYEE_ROLES = new Set(['owner', 'executive', 'fleet_manager', 'fleet_coordinator']);
 
@@ -125,23 +126,49 @@ function isInternalImport(user) {
   return ['owner', 'executive', 'fleet_manager', 'fleet_coordinator'].includes(user?.role);
 }
 
+const PRIVILEGED_ROLES = new Set(['owner', 'executive', 'fleet_manager', 'fleet_coordinator']);
+
 function createBulkRecord(type, record, user, ctx) {
   if (type === 'User') {
+    if (!isInternalImport(user) && !['customer_owner', 'customer_hr', 'customer_fleet_manager'].includes(user?.role)) {
+      throw new Error('Not allowed to import users');
+    }
     const { email, password, ...rest } = record;
     if (!email) throw new Error('Email required');
+    if (!password || String(password).length < 8) {
+      throw new Error('Password required (min 8 characters) for each user row');
+    }
+    const role = rest.role || 'driver';
+    if (PRIVILEGED_ROLES.has(role) && user?.role !== 'owner') {
+      throw new Error('Only the owner can import privileged staff roles');
+    }
+    if (!isInternalImport(user) && PRIVILEGED_ROLES.has(role)) {
+      throw new Error('Forbidden role for customer import');
+    }
     if (findUserByEmail(email)) throw new Error(`User already exists: ${email}`);
-    const hash = bcrypt.hashSync(password || 'changeme123', 10);
+    const hash = bcrypt.hashSync(String(password), 10);
     const customerId = rest.customer_id || ctx?.customerId || user?.customer_id || null;
     let employeeNumber = rest.employee_number;
-    if (isDriverCapableUser({ role: rest.role, customer_id: customerId }) && !employeeNumber) {
+    if (isDriverCapableUser({ role, customer_id: customerId }) && !employeeNumber) {
       employeeNumber = generateNextDriverNumber();
     }
-    return createUser({ email, passwordHash: hash, ...rest, customerId, employeeNumber });
+    return createUser({
+      email,
+      passwordHash: hash,
+      fullName: rest.full_name || rest.fullName,
+      role,
+      customerId,
+      employeeNumber,
+      phone: rest.phone,
+      sidebarModules: rest.sidebar_modules,
+    });
   }
 
   let payload = { ...record };
   if (type === 'Customer') {
-    payload = stampCustomerNumber(payload);
+    const sanitized = sanitizeCustomerWrite(user, payload, { isCreate: true });
+    if (!sanitized.ok) throw new Error(sanitized.error);
+    payload = stampCustomerNumber(sanitized.data);
   }
   const data = enrichRecord(type, payload, user, ctx);
   if (type === 'Vehicle') {

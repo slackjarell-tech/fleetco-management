@@ -13,13 +13,15 @@ import { isDriverCapableUser, filterDriverRoster } from './driverAccess.js';
 
 const FLEETCO_EMPLOYEE_ROLES = new Set(['owner', 'executive', 'fleet_manager', 'fleet_coordinator']);
 
+/** Company funding / ACH — customer owner or HR only (not bare "user" team members). */
 export function canManageCustomerFunding(user) {
   if (!user?.customer_id) return false;
-  return ['customer_owner', 'customer_hr', 'customer_fleet_manager', 'user'].includes(user.role);
+  return user.role === 'customer_owner' || user.role === 'customer_hr';
 }
 
 export function canManagePayeeBank(user, targetUserId) {
   if (!user) return false;
+  // Employees may update only their own payee bank profile.
   if (user.id === targetUserId && isDriverCapableUser(user)) return true;
   if (canManageCustomerFunding(user)) {
     const target = findUserById(targetUserId);
@@ -63,7 +65,17 @@ export function saveCustomerFundingAccount(user, body) {
   if (!canManageCustomerFunding(user) && !isInternalRole(user.role)) {
     throw new Error('Only customer HR/owner or FleetCo staff can save company funding bank info');
   }
-  const customerId = user.customer_id || body.customer_id;
+  // Non-internal users may only write funding for their own organization.
+  let customerId;
+  if (!isInternalRole(user.role)) {
+    if (!user.customer_id) throw new Error('Your account is not linked to an organization');
+    if (body.customer_id && body.customer_id !== user.customer_id) {
+      throw new Error('You can only manage funding for your own organization');
+    }
+    customerId = user.customer_id;
+  } else {
+    customerId = body.customer_id || user.customer_id;
+  }
   if (!customerId) throw new Error('customer_id required');
 
   const { account_holder, bank_name, account_type, routing_number, account_number } = body;

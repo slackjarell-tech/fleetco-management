@@ -18,7 +18,20 @@ import { getStoreStats } from './db.js';
 import { defaultSidebarModulesForRole } from './customerRoles.js';
 import { ensureAllCustomerDriverNumbers } from './driverAccess.js';
 import { ensureAllCustomerNumbers } from './entityNumbers.js';
+import { resolveSecretPassword } from './demoCredentials.js';
 import { purgeDemoOperationalData } from './purgeDemoOperationalData.js';
+import {
+  MASTER_OWNER_EMAIL,
+  LEGACY_OWNER_EMAILS,
+  ownerSidebarModules,
+} from './ownerAccess.js';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __seedDirname = path.dirname(fileURLToPath(import.meta.url));
+const dataDir = process.env.DATA_PATH || path.join(__seedDirname, 'data');
+const purgeMarkerPath = path.join(dataDir, '.demo-cleared-v4');
 
 function migrateCustomerRoles() {
   let migrated = 0;
@@ -35,55 +48,78 @@ function migrateCustomerRoles() {
   if (migrated) console.log(`[seed] Migrated ${migrated} legacy user role(s) to customer_owner (passwords unchanged)`);
 }
 
-const OWNER_EMAIL = 'jarell.slack@fleetcomanagement.org';
+const OWNER_EMAIL = MASTER_OWNER_EMAIL;
 const LEGACY_OWNER_EMAIL = 'jarrell@fleetcomanagement.org';
-const DEFAULT_OWNER_PASSWORD = 'FleetCo2026!';
+const ADMIN_EMAIL = 'admin@fleetco.com';
 
 function migrateOwnerEmail() {
   const ownerRow = getUserRowByEmail(OWNER_EMAIL);
-  const legacyRow = getUserRowByEmail(LEGACY_OWNER_EMAIL);
-  if (!legacyRow) return;
+  for (const legacyEmail of LEGACY_OWNER_EMAILS) {
+    const legacyRow = getUserRowByEmail(legacyEmail);
+    if (!legacyRow) continue;
 
-  if (!ownerRow) {
-    updateUser(legacyRow.id, { email: OWNER_EMAIL, role: 'owner' });
-    console.log(`[seed] Migrated owner login: ${LEGACY_OWNER_EMAIL} → ${OWNER_EMAIL}`);
-  } else if (ownerRow.id !== legacyRow.id && !ownerRow.password_hash && legacyRow.password_hash) {
-    updateUser(ownerRow.id, { password_hash: legacyRow.password_hash, role: 'owner' });
-    console.log('[seed] Copied owner password hash from legacy login');
-  }
+    if (!ownerRow) {
+      updateUser(legacyRow.id, {
+        email: OWNER_EMAIL,
+        role: 'owner',
+        customer_id: null,
+        sidebar_modules: ownerSidebarModules(),
+      });
+      console.log(`[seed] Migrated owner login: ${legacyEmail} → ${OWNER_EMAIL}`);
+    } else if (ownerRow.id !== legacyRow.id && !ownerRow.password_hash && legacyRow.password_hash) {
+      updateUser(ownerRow.id, {
+        password_hash: legacyRow.password_hash,
+        role: 'owner',
+        customer_id: null,
+        sidebar_modules: ownerSidebarModules(),
+      });
+      console.log('[seed] Copied owner password hash from legacy login');
+    }
 
-  const legacyMailbox = filterEntities('DomainEmail', { email: LEGACY_OWNER_EMAIL }, null, 1)[0];
-  if (legacyMailbox) {
-    updateEntity('DomainEmail', legacyMailbox.id, {
-      email: OWNER_EMAIL,
-      local_part: 'jarell.slack',
-      created_by: OWNER_EMAIL,
-    });
+    const legacyMailbox = filterEntities('DomainEmail', { email: legacyEmail }, null, 1)[0];
+    if (legacyMailbox) {
+      updateEntity('DomainEmail', legacyMailbox.id, {
+        email: OWNER_EMAIL,
+        local_part: 'jarell.slack',
+        created_by: OWNER_EMAIL,
+        portal_role: 'owner',
+      });
+    }
   }
 }
 
-/** Ensure owner exists — never reset an existing password unless explicitly forced once. */
+/** Ensure master owner always exists with full access. */
 function ensureOwnerLogin() {
   migrateOwnerEmail();
 
-  const bootstrapPassword = process.env.OWNER_BOOTSTRAP_PASSWORD?.trim();
+  const bootstrapPassword = resolveSecretPassword('OWNER_BOOTSTRAP_PASSWORD');
   const forceReset = process.env.OWNER_FORCE_PASSWORD_RESET === 'true';
   let ownerRow = getUserRowByEmail(OWNER_EMAIL);
   const legacyRow = getUserRowByEmail(LEGACY_OWNER_EMAIL);
 
   if (!ownerRow) {
-    const password = bootstrapPassword || DEFAULT_OWNER_PASSWORD;
+    // Always recreate the master owner — generate a bootstrap password if needed.
+    const password = bootstrapPassword || resolveSecretPassword('OWNER_BOOTSTRAP_PASSWORD', { required: true });
+    if (!password) {
+      console.warn('[seed] Owner account missing and no bootstrap password available');
+      return null;
+    }
     createUser({
       email: OWNER_EMAIL,
       passwordHash: bcrypt.hashSync(password, 10),
       fullName: 'JaRell D. Slack',
       role: 'owner',
+      sidebarModules: ownerSidebarModules(),
     });
-    console.log(`[seed] Seeded owner: ${OWNER_EMAIL}`);
+    console.log(`[seed] Seeded master owner: ${OWNER_EMAIL}`);
     ownerRow = getUserRowByEmail(OWNER_EMAIL);
   } else {
-    const patch = {};
-    if (ownerRow.role !== 'owner') patch.role = 'owner';
+    const patch = {
+      role: 'owner',
+      customer_id: null,
+      sidebar_modules: ownerSidebarModules(),
+      full_name: ownerRow.full_name || 'JaRell D. Slack',
+    };
     if (forceReset && bootstrapPassword) {
       patch.password_hash = bcrypt.hashSync(bootstrapPassword, 10);
       console.log('[seed] Owner password reset via OWNER_FORCE_PASSWORD_RESET (one-time)');
@@ -91,15 +127,44 @@ function ensureOwnerLogin() {
       patch.password_hash = bcrypt.hashSync(bootstrapPassword, 10);
       console.log('[seed] Set initial owner password from OWNER_BOOTSTRAP_PASSWORD');
     } else if (!ownerRow.password_hash) {
-      patch.password_hash = legacyRow?.password_hash || bcrypt.hashSync(DEFAULT_OWNER_PASSWORD, 10);
-      console.log('[seed] Restored missing owner password hash');
-    } else if (bootstrapPassword) {
-      console.log('[seed] Owner password unchanged — remove OWNER_BOOTSTRAP_PASSWORD from Render to avoid confusion');
+      if (legacyRow?.password_hash) {
+        patch.password_hash = legacyRow.password_hash;
+        console.log('[seed] Restored missing owner password hash from legacy login');
+      } else {
+        const generated = resolveSecretPassword('OWNER_BOOTSTRAP_PASSWORD');
+        if (generated) {
+          patch.password_hash = bcrypt.hashSync(generated, 10);
+          console.log('[seed] Restored missing owner password from generated bootstrap secret');
+        } else {
+          console.warn('[seed] Owner has no password hash — set OWNER_BOOTSTRAP_PASSWORD to repair');
+        }
+      }
     }
-    if (Object.keys(patch).length) updateUser(ownerRow.id, patch);
+    updateUser(ownerRow.id, patch);
   }
 
+  console.log(`[seed] Master owner locked: ${OWNER_EMAIL} (full access)`);
   return findUserByEmail(OWNER_EMAIL);
+}
+
+function ensureAdminLogin() {
+  const admin = findUserByEmail(ADMIN_EMAIL);
+  if (admin) return admin;
+
+  const password = resolveSecretPassword('DEMO_ADMIN_PASSWORD');
+  if (!password) {
+    console.warn('[seed] Skipping admin seed — set DEMO_ADMIN_PASSWORD');
+    return null;
+  }
+
+  createUser({
+    email: ADMIN_EMAIL,
+    passwordHash: bcrypt.hashSync(password, 10),
+    fullName: 'Fleet Admin',
+    role: 'executive',
+  });
+  console.log(`[seed] Seeded admin user: ${ADMIN_EMAIL}`);
+  return findUserByEmail(ADMIN_EMAIL);
 }
 
 export function seedDatabase() {
@@ -130,19 +195,9 @@ export function seedDatabase() {
     });
   }
 
-  const admin = findUserByEmail('admin@fleetco.com');
-  if (!admin) {
-    const hash = bcrypt.hashSync('admin123', 10);
-    createUser({
-      email: 'admin@fleetco.com',
-      passwordHash: hash,
-      fullName: 'Fleet Admin',
-      role: 'executive',
-    });
-    console.log('Seeded admin user: admin@fleetco.com / admin123');
-  }
+  ensureAdminLogin();
 
-  // Demo data only when explicitly enabled — never auto-seed production on deploy
+  // Demo fleet/ops data only when explicitly enabled
   const allowDemoSeed = process.env.SEED_DEMO_DATA === 'true';
   if (allowDemoSeed) {
     const result = seedDemoData();
@@ -151,10 +206,17 @@ export function seedDatabase() {
     console.log('[seed] SEED_DEMO_DATA disabled — no demo customers/fleet seed');
   }
 
-  // Idempotent purge of seeded demo orgs + ops records; preserves real customers + logins
+  // Purge seeded demo orgs + ops records every boot when enabled (idempotent).
+  // Preserves real Customer rows and owner/staff/customer portal logins.
   if (process.env.PURGE_DEMO_OPERATIONAL_DATA === 'true') {
+    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
     const result = purgeDemoOperationalData();
-    console.log('[seed] Demo purge complete', result);
+    fs.writeFileSync(
+      purgeMarkerPath,
+      JSON.stringify({ at: new Date().toISOString(), ...result }, null, 2),
+      'utf8',
+    );
+    console.log('[seed] Demo purge complete (customers/logins preserved)');
   }
 
   // Backfill manager assignment on demo customers (fixes blank Customers tab for fleet managers)

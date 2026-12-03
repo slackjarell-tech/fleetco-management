@@ -3,6 +3,11 @@ import {
   getStoreStats,
   importStoreSnapshot,
 } from './storePersist.js';
+import {
+  isMasterOwnerEmail,
+  MASTER_OWNER_EMAIL,
+  ownerSidebarModules,
+} from './ownerAccess.js';
 
 export const BACKUP_VERSION = 1;
 
@@ -45,16 +50,16 @@ export function buildCredentialsManifest(store) {
       login_preserved: true,
     };
 
-    if (pending?.temp_password) {
-      entry.password = pending.temp_password;
-      entry.password_source = 'pending_account';
-      entry.activated = !!pending.activated;
-    } else if (user.password_hash) {
-      entry.password = null;
+    entry.password = null;
+    if (user.password_hash) {
       entry.password_source = 'bcrypt_hash';
-      entry.note = 'Password hash included in backup — logins work after restore. Plaintext not stored.';
+      entry.note = 'Password hash kept on user row — plaintext never exported.';
+      entry.activated = pending ? !!pending.activated : true;
+    } else if (pending?.temp_password_hash || pending?.temp_password) {
+      entry.password_source = 'pending_account_hash';
+      entry.activated = !!pending.activated;
+      entry.note = 'Pending account hash only — plaintext not exported.';
     } else {
-      entry.password = null;
       entry.password_source = 'unknown';
       entry.note = 'No password on file';
     }
@@ -74,11 +79,11 @@ export function buildCredentialsManifest(store) {
       user_id: null,
       customer_id: p.customer_id || null,
       company_name: customer?.company_name || null,
-      password: p.temp_password || null,
-      password_source: 'pending_account',
+      password: null,
+      password_source: p.temp_password_hash || p.temp_password ? 'pending_account_hash' : 'unknown',
       activated: !!p.activated,
       login_preserved: false,
-      note: 'Pending account — user row may be created on first login',
+      note: 'Pending account — plaintext passwords are never exported',
     });
   }
 
@@ -152,15 +157,49 @@ export function validateBackup(payload) {
   };
 }
 
-export async function restoreFromBackup(payload) {
+/**
+ * Keep the live master owner password/role when importing a backup so a crafted
+ * dump cannot replace the owner login.
+ */
+function preserveMasterOwnerInStore(incoming) {
+  const live = exportStoreSnapshot();
+  const liveOwner =
+    (live.users || []).find((u) => isMasterOwnerEmail(u.email) || u.role === 'owner') || null;
+
+  const users = Array.isArray(incoming.users) ? [...incoming.users] : [];
+  const withoutOwner = users.filter(
+    (u) => !isMasterOwnerEmail(u.email) && u.role !== 'owner',
+  );
+
+  if (liveOwner) {
+    withoutOwner.unshift({
+      ...liveOwner,
+      email: MASTER_OWNER_EMAIL,
+      role: 'owner',
+      customer_id: null,
+      sidebar_modules: ownerSidebarModules(),
+      password_hash: liveOwner.password_hash,
+    });
+  } else {
+    // No live owner — still strip any imported owner rows to avoid takeover hashes.
+    // Seed will recreate the master owner on next boot if needed.
+  }
+
+  return { ...incoming, users: withoutOwner, otp_codes: {} };
+}
+
+export async function restoreFromBackup(payload, { preserveMasterOwner = true } = {}) {
   validateBackup(payload);
-  const store = normalizeImportedStore(payload);
+  let store = normalizeImportedStore(payload);
+  if (preserveMasterOwner) {
+    store = preserveMasterOwnerInStore(store);
+  }
   const before = getStoreStats();
   const stats = await importStoreSnapshot(store);
   return {
     success: true,
     before,
     after: stats,
-    message: `Restored ${stats.userCount} users, ${stats.customerCount} customers, ${stats.entityCount} entities. Password hashes preserved — logins unchanged.`,
+    message: `Restored ${stats.userCount} users, ${stats.customerCount} customers, ${stats.entityCount} entities. Master owner login preserved.`,
   };
 }

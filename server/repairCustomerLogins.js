@@ -58,11 +58,13 @@ export function repairCustomerPortalLogins() {
       filterEntities('PendingAccount', { email, customer_id: customer.id }, null, 1)[0] ||
       filterEntities('PendingAccount', { email, activated: false }, null, 1)[0];
 
-    if (pending?.temp_password && isCustomerTeamRole(pending.role)) {
+    const pendingHash = pending?.temp_password_hash
+      || (pending?.temp_password ? bcrypt.hashSync(pending.temp_password, 10) : null);
+    if (pendingHash && isCustomerTeamRole(pending.role)) {
       const role = normalizeCustomerRole(pending.role);
       const created = createUser({
         email,
-        passwordHash: bcrypt.hashSync(pending.temp_password, 10),
+        passwordHash: pendingHash,
         fullName: customer.contact_name || customer.company_name,
         role,
         customerId: customer.id,
