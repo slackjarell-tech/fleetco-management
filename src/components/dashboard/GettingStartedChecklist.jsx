@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle, Truck, Users, Fuel, Package, X } from 'lucide-react';
+import { CheckCircle2, Circle, Truck, Users, Fuel, Package, Map, X } from 'lucide-react';
 import { api } from '@/api/apiClient';
 import { canManageCustomerTeam } from '@/lib/customerRoles';
 import DriverAppDownload from '@/components/shared/DriverAppDownload';
@@ -31,6 +31,7 @@ export default function GettingStartedChecklist({ user }) {
       setSteps([
         { id: 'vehicle', label: 'Add your first truck or trailer', done: fleet.length > 0, path: '/portal/fleet', icon: Truck },
         { id: 'driver', label: 'Driver access (you + team)', done: drivers.length > 0, path: '/portal/drivers', icon: Users, skip: !canManageCustomerTeam(user.role) && drivers.length === 0 },
+        { id: 'fleet-command', label: 'Open Fleet Command to dispatch a route', done: false, path: '/portal/fleet-command', icon: Map },
         { id: 'fuel', label: 'Log a fuel fill-up', done: fuelForFleet.length > 0, path: '/portal/fuel', icon: Fuel },
         { id: 'load', label: 'Create your first load', done: loadsForCustomer.length > 0, path: '/portal/loads', icon: Package },
       ].filter(s => !s.skip));

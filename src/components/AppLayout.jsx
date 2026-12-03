@@ -41,6 +41,7 @@ const NAV_GROUPS = [
     icon: LayoutDashboard,
     items: [
       { label: 'Admin Dashboard', icon: LayoutDashboard, path: '/portal' },
+      { label: 'Fleet Command', icon: Map, path: '/portal/fleet-command', alwaysShow: true, customerDispatch: true },
       { label: 'Executive View', icon: Crown, path: '/portal/executive' },
       { label: 'Load Marketplace', icon: Package, path: '/portal/load-marketplace', sltOnly: true },
       { label: 'FleetCo Payroll', icon: DollarSign, path: '/portal/fleetco-payroll' },
@@ -51,11 +52,11 @@ const NAV_GROUPS = [
     label: 'Operations',
     icon: Package,
     items: [
-      { label: 'Load Board', icon: Package, path: '/portal/loads' },
-      { label: 'Payment Method', icon: CreditCard, path: '/portal/billing', brokerBilling: true },
-      { label: 'Fleet Command', icon: Map, path: '/portal/fleet-command', customerDispatch: true },
+      { label: 'Fleet Command', icon: Map, path: '/portal/fleet-command', alwaysShow: true, customerDispatch: true },
       { label: 'Route Builder', icon: Route, path: '/portal/route-builder', customerDispatch: true },
       { label: 'Route Dashboard', icon: Route, path: '/portal/route-dashboard', customerDispatch: true },
+      { label: 'Load Board', icon: Package, path: '/portal/loads' },
+      { label: 'Payment Method', icon: CreditCard, path: '/portal/billing', brokerBilling: true },
       { label: 'My Delivery Route', icon: Route, path: '/portal/my-route' },
       { label: 'Company Territories', icon: MapPin, path: '/portal/company-territories', customerDispatch: true },
       { label: 'Navigation', icon: Navigation, path: '/portal/navigation', advancedOnly: true },

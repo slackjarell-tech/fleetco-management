@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { FileText, Truck, AlertCircle, CheckCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { FileText, Truck, AlertCircle, CheckCircle, Map } from 'lucide-react';
 import GettingStartedChecklist from '@/components/dashboard/GettingStartedChecklist';
 import { welcomeFirstName } from '@/lib/displayName';
 import { api } from '@/api/apiClient';
@@ -50,6 +51,20 @@ export default function CustomerDashboard({ user, data }) {
       </div>
 
       <GettingStartedChecklist user={user} />
+
+      <Link
+        to="/portal/fleet-command"
+        className="flex items-center gap-4 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 to-slate-800 px-5 py-4 hover:border-amber-400 transition-colors"
+      >
+        <div className="w-11 h-11 rounded-lg bg-amber-500/20 flex items-center justify-center flex-shrink-0">
+          <Map className="w-5 h-5 text-amber-400" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-white font-black text-base">Fleet Command</div>
+          <div className="text-slate-400 text-sm">Dispatch routes, track stops, and manage deliveries</div>
+        </div>
+        <span className="text-amber-400 text-sm font-bold flex-shrink-0">Open →</span>
+      </Link>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
