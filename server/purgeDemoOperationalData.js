@@ -110,8 +110,10 @@ const DEMO_USER_EMAILS = new Set([
   'slackdemo.driver@fleetco.com',
   'slackjarell@gmail.com',
   'pm@demo.gjrentials.com',
+  'landlord@gmail.com',
   'tech@demo.gjrentials.com',
   'tenant@demo.gjrentials.com',
+  'tenant@gmail.com',
 ]);
 
 function isDemoCustomerRecord(data = {}) {

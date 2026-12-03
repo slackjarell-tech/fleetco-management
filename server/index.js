@@ -346,8 +346,8 @@ app.post('/api/auth/demo-login', async (req, res) => {
   }
   const roleKey = String(req.body?.role || '').trim().toLowerCase();
   const DEMO_ROLES = {
-    property_manager: 'pm@demo.gjrentials.com',
-    tenant: 'tenant@demo.gjrentials.com',
+    property_manager: 'landlord@gmail.com',
+    tenant: 'tenant@gmail.com',
   };
   const email = DEMO_ROLES[roleKey];
   if (!email) {

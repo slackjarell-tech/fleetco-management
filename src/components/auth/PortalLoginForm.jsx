@@ -44,7 +44,11 @@ export default function PortalLoginForm({
   demoLabel = 'Try temp demo login',
   onSuccess,
 }) {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(
+    demoRole === 'property_manager' ? 'landlord@gmail.com'
+      : demoRole === 'tenant' ? 'tenant@gmail.com'
+        : '',
+  );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');

@@ -26,7 +26,7 @@ export const GJ_RENTALS_DEMO = {
   zip: '75204',
   logins: {
     propertyManager: {
-      email: 'pm@demo.gjrentials.com',
+      email: 'landlord@gmail.com',
       fullName: 'Alex Rivera',
       role: 'fleet_manager',
       label: 'Property Manager',
@@ -38,13 +38,19 @@ export const GJ_RENTALS_DEMO = {
       label: 'Maintenance Tech',
     },
     tenant: {
-      email: 'tenant@demo.gjrentials.com',
+      email: 'tenant@gmail.com',
       fullName: 'Sam Patel',
       role: 'driver',
       label: 'Tenant',
     },
   },
 };
+
+/** Prior sandbox emails → current demo emails (idempotent rename). */
+const GJ_RENTALS_EMAIL_MIGRATIONS = [
+  ['pm@demo.gjrentials.com', 'landlord@gmail.com'],
+  ['tenant@demo.gjrentials.com', 'tenant@gmail.com'],
+];
 
 function dateOnly(daysOffset = 0) {
   const d = new Date();
@@ -109,8 +115,22 @@ export function getGjRentalsDemoLogins() {
   };
 }
 
+function migrateGjRentalsDemoEmails() {
+  for (const [fromEmail, toEmail] of GJ_RENTALS_EMAIL_MIGRATIONS) {
+    const from = findUserByEmail(fromEmail);
+    if (!from) continue;
+    const to = findUserByEmail(toEmail);
+    if (to && to.id !== from.id) {
+      // New account already exists — leave the legacy address alone.
+      continue;
+    }
+    updateUser(from.id, { email: toEmail });
+  }
+}
+
 /** Idempotent property-oriented demo org + units (vehicles) + maintenance WOs. */
 export function ensureGjRentalsDemo() {
+  migrateGjRentalsDemoEmails();
   const password = resolveSecretPassword('DEMO_DRIVER_PASSWORD');
   const ts = nowIso();
   const monthlyDue = computeNextDueDate(ts, 'monthly');
