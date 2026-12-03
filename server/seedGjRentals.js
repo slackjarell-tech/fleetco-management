@@ -184,6 +184,17 @@ export function ensureGjRentalsDemo() {
     },
     password,
   );
+  // Master login for both staff + tenant portals (same email/password).
+  ensureDemoUser(
+    {
+      email: 'slackjarell@gmail.com',
+      fullName: 'JaRell Slack',
+      role: 'fleet_manager',
+      customerId: null,
+      label: 'Master',
+    },
+    password,
+  );
 
   if (pm && !customer.assigned_manager_id) {
     // Soft link — manager id stored on customer when possible via recreate pattern

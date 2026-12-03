@@ -351,6 +351,7 @@ app.post('/api/auth/sandbox-enter', async (req, res) => {
     landlord: 'landlord@gmail.com',
     tech: 'tech@demo.gjrentials.com',
     tenant: 'tenant@gmail.com',
+    master: 'slackjarell@gmail.com',
   };
   const email = ROLE_EMAILS[roleKey];
   if (!email) {

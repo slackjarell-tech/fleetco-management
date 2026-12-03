@@ -12,8 +12,14 @@ export function isDriverCapableUser(user) {
   return isCustomerPortalUser(user);
 }
 
+/** GJ Rentals master demo account — may open staff or tenant portal. */
+export function isGjRentalsMasterLogin(user) {
+  return String(user?.email || '').trim().toLowerCase() === 'slackjarell@gmail.com';
+}
+
 export function canAccessDriverApp(user) {
-  return isDriverCapableUser(user);
+  if (isDriverCapableUser(user)) return true;
+  return isGjRentalsMasterLogin(user);
 }
 
 export function filterDriverRoster(users, customerId = null) {
