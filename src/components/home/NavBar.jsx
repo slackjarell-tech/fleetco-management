@@ -1,21 +1,12 @@
 import React, { useState } from 'react';
-import { Menu, X, LogIn } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import FleetcoLogo from '@/components/home/FleetcoLogo';
 
 const NAV_LINKS = [
-  { label: 'For Fleets', to: '/for-fleets' },
-  { label: 'Load Board', to: '/load-board' },
-  { label: 'Jobs', to: '/jobs' },
-  { label: 'For Brokers', to: '/for-brokers' },
-  { label: 'Features', to: '/features' },
-  { label: 'Compare', to: '/compare' },
-  { label: 'Platform Tour', hash: 'platform-tour', onHome: true },
-  { label: 'Yard Management', to: '/yard-management' },
-  { label: 'Driver App', to: '/driver-app' },
-  { label: 'Services', hash: 'services', onHome: true },
-  { label: 'Pricing', to: '/pricing' },
-  { label: 'About', to: '/about' },
+  { label: 'Home', to: '/' },
+  { label: 'How it works', hash: 'how-it-works', onHome: true },
+  { label: 'For residents', hash: 'residents', onHome: true },
   { label: 'Contact', to: '/contact' },
 ];
 
@@ -39,17 +30,17 @@ export default function NavBar() {
     setOpen(false);
   };
 
-  const linkClass = 'text-slate-300 hover:text-amber-400 text-sm font-medium transition-colors';
+  const linkClass = 'text-[var(--gj-ink)]/70 hover:text-[var(--gj-forest)] text-sm font-semibold transition-colors font-body';
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-sm border-b border-slate-700">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-[var(--gj-mist)] backdrop-blur-md border-b border-[var(--gj-forest)]/10 shadow-sm">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-[4.25rem]">
           <Link to="/" className="flex-shrink-0" onClick={() => setOpen(false)}>
-            <FleetcoLogo size={44} />
+            <FleetcoLogo size={42} tone="light" />
           </Link>
 
-          <div className="hidden lg:flex items-center gap-5">
+          <div className="hidden md:flex items-center gap-8">
             {NAV_LINKS.map((item) =>
               item.hash && onHome ? (
                 <button key={item.label} type="button" onClick={() => handleNavClick(item)} className={linkClass}>
@@ -61,42 +52,35 @@ export default function NavBar() {
                 </Link>
               ),
             )}
-            <Link to="/overview" className={linkClass}>Investors</Link>
-            <Link
-              to="/pricing"
-              className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm px-4 py-2 rounded transition-colors"
-            >
-              Get Started
-            </Link>
             <Link
               to="/driver/login"
-              className="flex items-center gap-1.5 border border-emerald-600/60 hover:border-emerald-400 text-emerald-300 hover:text-emerald-200 text-sm font-medium px-4 py-2 rounded transition-colors"
+              className="text-sm font-semibold text-[var(--gj-forest)] hover:text-[var(--gj-ink)] transition-colors"
             >
-              <LogIn className="w-4 h-4" /> Driver
+              Resident login
             </Link>
             <Link
               to="/login"
-              className="flex items-center gap-1.5 border border-slate-600 hover:border-amber-400 text-slate-300 hover:text-amber-400 text-sm font-medium px-4 py-2 rounded transition-colors"
+              className="bg-[var(--gj-forest)] hover:bg-[var(--gj-ink)] text-[#f4f7f4] font-bold text-sm px-5 py-2.5 rounded-md transition-colors"
             >
-              <LogIn className="w-4 h-4" /> Portal
+              Staff login
             </Link>
           </div>
 
-          <button type="button" className="lg:hidden text-white" onClick={() => setOpen(!open)} aria-label="Menu">
+          <button type="button" className="md:hidden text-[var(--gj-ink)]" onClick={() => setOpen(!open)} aria-label="Menu">
             {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
       </div>
 
       {open && (
-        <div className="lg:hidden bg-slate-900 border-t border-slate-700 px-4 py-4 space-y-1 max-h-[80vh] overflow-y-auto">
+        <div className="md:hidden bg-[var(--gj-mist)] border-t border-[var(--gj-forest)]/10 px-4 py-4 space-y-1">
           {NAV_LINKS.map((item) =>
             item.hash && onHome ? (
               <button
                 key={item.label}
                 type="button"
                 onClick={() => handleNavClick(item)}
-                className="block w-full text-left text-slate-300 hover:text-amber-400 text-sm font-medium py-2"
+                className="block w-full text-left text-[var(--gj-ink)] text-sm font-semibold py-2.5"
               >
                 {item.label}
               </button>
@@ -104,24 +88,22 @@ export default function NavBar() {
               <Link
                 key={item.label}
                 to={navHref(item)}
-                className="block text-slate-300 hover:text-amber-400 text-sm font-medium py-2"
+                className="block text-[var(--gj-ink)] text-sm font-semibold py-2.5"
                 onClick={() => setOpen(false)}
               >
                 {item.label}
               </Link>
             ),
           )}
-          <Link to="/overview" className="block text-slate-300 hover:text-amber-400 text-sm font-medium py-2" onClick={() => setOpen(false)}>
-            Investors
+          <Link to="/driver/login" className="block text-[var(--gj-forest)] text-sm font-semibold py-2.5" onClick={() => setOpen(false)}>
+            Resident login
           </Link>
-          <Link to="/pricing" className="block w-full text-center bg-amber-500 text-slate-900 font-bold text-sm px-4 py-2 rounded mt-2" onClick={() => setOpen(false)}>
-            Get Started
-          </Link>
-          <Link to="/driver/login" className="w-full flex items-center justify-center gap-2 border border-emerald-600/60 text-emerald-300 text-sm font-medium px-4 py-2 rounded mt-2" onClick={() => setOpen(false)}>
-            <LogIn className="w-4 h-4" /> Driver Sign In
-          </Link>
-          <Link to="/login" className="w-full flex items-center justify-center gap-2 border border-slate-600 text-slate-300 text-sm font-medium px-4 py-2 rounded mt-2" onClick={() => setOpen(false)}>
-            <LogIn className="w-4 h-4" /> Client Portal
+          <Link
+            to="/login"
+            className="block w-full text-center bg-[var(--gj-forest)] text-[#f4f7f4] font-bold text-sm px-4 py-3 rounded-md mt-2"
+            onClick={() => setOpen(false)}
+          >
+            Staff login
           </Link>
         </div>
       )}

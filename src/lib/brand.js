@@ -1,25 +1,25 @@
-/** FleetCo brand constants (shared with marketing/brand.js) */
+/** GJ Rentals brand constants (temporary demo — FleetCo is the source stack only) */
 export const SOCIAL = {
-  facebook: 'https://www.facebook.com/fleetcomanagement',
-  linkedin: 'https://www.linkedin.com/company/fleetco-management',
-  youtube: 'https://www.youtube.com/@fleetcomanagement',
+  facebook: '',
+  linkedin: '',
+  youtube: '',
 };
 
 export const BRAND = {
-  company: 'FleetCo Management LLC',
-  shortName: 'FleetCo Management',
-  phone: '(360) 952-1249',
-  phoneTel: '+13609521249',
-  email: 'support@fleetcomanagement.org',
-  supportEmail: 'support@fleetcomanagement.org',
-  website: 'https://fleetcomanagement.org',
-  url: 'https://fleetcomanagement.org',
+  company: 'GJ Rentals',
+  shortName: 'GJ Rentals',
+  phone: '(214) 555-0190',
+  phoneTel: '+12145550190',
+  email: 'support@demo.gjrentials.com',
+  supportEmail: 'support@demo.gjrentials.com',
+  website: 'demo.gjrentials.com',
+  url: '/',
   location: 'Dallas, TX',
-  tagline: 'Move freight. We handle the rest.',
-  ownersLine: 'FleetCo Management LLC',
+  tagline: 'A calmer way to live — and manage — your home.',
+  ownersLine: 'GJ Rentals',
   pricing: [
-    { name: 'Per Unit', price: '$35/unit/mo', fleetSize: 'Any fleet size', detail: 'Full portal · driver app · fuel & maintenance · pay only for units you run' },
-    { name: 'Enterprise', price: 'Custom pricing', priceSub: 'Quote on request', fleetSize: '16+ vehicles', detail: 'Tailored scope · telematics · custom integrations · dedicated account team', contactOnly: true },
+    { name: 'Per Unit', price: 'Demo', fleetSize: 'Sample portfolio', detail: 'Temporary demo — rent, work orders, messaging' },
+    { name: 'Enterprise', price: 'Custom', priceSub: 'Coming soon', fleetSize: 'Multi-property', detail: 'Full PMS roadmap on FleetCo rails', contactOnly: true },
   ],
 };
 
@@ -37,9 +37,9 @@ export const REVENUE_PANDL_PDF = '/marketing/FleetCo-Revenue-PandL-Scenarios.pdf
 export const USER_MANUAL_PDF = '/api/portal/user-manual.pdf';
 
 export const LEGAL = {
-  company: 'FleetCo Management LLC',
-  foundedYear: 2022,
-  patentNotice: 'Patent Pending. FleetCo platform and related fleet management systems are proprietary.',
-  driverAppName: 'FleetCo Driver',
-  driverAppNotice: 'FleetCo Driver mobile application — Patent Pending. All rights reserved.',
+  company: 'GJ Rentals',
+  foundedYear: 2026,
+  patentNotice: 'Demo portal. Source platform technology is proprietary.',
+  driverAppName: 'GJ Rentals Tenant',
+  driverAppNotice: 'GJ Rentals tenant / field app — temporary demo.',
 };

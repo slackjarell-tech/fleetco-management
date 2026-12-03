@@ -79,19 +79,14 @@ const KEEP_ENTITY_TYPES = new Set([
   'DomainEmail',
 ]);
 
-/**
- * Protected personal demo portal — never purge this login or its customer org.
- * JaRell's review account must survive PURGE_DEMO_OPERATIONAL_DATA boots.
- */
-export const PROTECTED_REVIEW_EMAIL = 'slackjarell@gmail.com';
-export const PROTECTED_REVIEW_COMPANY = 'Slack Demo Transport LLC';
-
 /** Seeded presentation orgs — not real customers. */
 const DEMO_CUSTOMER_NAMES = new Set([
   'Lone Star Freight LLC',
   'Midwest Haulers Inc',
   'Gulf Coast Logistics',
   'Peak Transport Co',
+  'Slack Demo Transport LLC',
+  'GJ Rentals Demo Portfolio',
 ]);
 
 const DEMO_CUSTOMER_EMAILS = new Set([
@@ -99,6 +94,8 @@ const DEMO_CUSTOMER_EMAILS = new Set([
   'abrooks@midwesthaulers.com',
   'cmendez@gulfcoastlog.com',
   'dwalsh@peaktransport.com',
+  'slackjarell@gmail.com',
+  'hello@demo.gjrentials.com',
 ]);
 
 const DEMO_USER_EMAILS = new Set([
@@ -111,16 +108,15 @@ const DEMO_USER_EMAILS = new Set([
   'personal.driver@fleetco.com',
   'review@fleetco.com',
   'slackdemo.driver@fleetco.com',
+  'slackjarell@gmail.com',
+  'pm@demo.gjrentials.com',
+  'tech@demo.gjrentials.com',
+  'tenant@demo.gjrentials.com',
 ]);
-
-function isProtectedReviewEmail(email) {
-  return String(email || '').trim().toLowerCase() === PROTECTED_REVIEW_EMAIL;
-}
 
 function isDemoCustomerRecord(data = {}) {
   const name = String(data.company_name || '').trim();
   const email = String(data.email || data.portal_login_email || '').trim().toLowerCase();
-  if (isProtectedReviewEmail(email) || name === PROTECTED_REVIEW_COMPANY) return false;
   if (DEMO_CUSTOMER_NAMES.has(name)) return true;
   if (email && DEMO_CUSTOMER_EMAILS.has(email)) return true;
   if (/demo/i.test(name) && /transport|freight|haulers|logistics/i.test(name)) return true;
@@ -130,7 +126,6 @@ function isDemoCustomerRecord(data = {}) {
 function isDemoOnlyUser(user, demoCustomerIds = new Set()) {
   const email = String(user?.email || '').trim().toLowerCase();
   if (!email) return false;
-  if (isProtectedReviewEmail(email)) return false;
   if (isMasterOwnerEmail(email) || email === 'admin@fleetco.com') return false;
   if (user?.role === 'owner') return false;
   // Keep real staff accounts (executive / fleet_manager / fleet_coordinator)

@@ -69,7 +69,7 @@ export default function PortalLoginForm({
   return (
     <form onSubmit={handleSubmit} className={compact ? 'space-y-3' : 'space-y-4'}>
       {error && (
-        <div className={`p-3 rounded-lg text-sm ${isDark ? 'bg-red-900/30 border border-red-800/50 text-red-400' : 'bg-red-500/20 border border-red-400/30 text-red-200'}`}>
+        <div className={`p-3 rounded-lg text-sm ${isDark || isHero ? 'bg-red-900/30 border border-red-800/50 text-red-400' : 'bg-red-50 border border-red-200 text-red-700'}`}>
           {error}
         </div>
       )}
@@ -95,7 +95,10 @@ export default function PortalLoginForm({
         <div className="flex items-center justify-between">
           <Label htmlFor={`login-password-${variant}`} className={labelClass}>Password</Label>
           {showForgotLink && (
-            <Link to="/forgot-password" className="text-xs text-amber-400 font-semibold hover:underline">
+            <Link
+              to="/forgot-password"
+              className={`text-xs font-semibold hover:underline ${isDark || isHero ? 'text-amber-400' : 'text-[var(--gj-forest)]'}`}
+            >
               Forgot password?
             </Link>
           )}
@@ -125,7 +128,11 @@ export default function PortalLoginForm({
 
       <Button
         type="submit"
-        className={`w-full font-bold ${compact ? 'h-10' : 'h-11 mt-2'} bg-amber-500 hover:bg-amber-400 text-slate-900`}
+        className={`w-full font-bold ${compact ? 'h-10' : 'h-11 mt-2'} ${
+          isDark || isHero
+            ? 'bg-amber-500 hover:bg-amber-400 text-slate-900'
+            : 'bg-[var(--gj-forest)] hover:bg-[var(--gj-ink)] text-[#f4f7f4]'
+        }`}
         disabled={loading}
       >
         {loading ? (

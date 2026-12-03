@@ -1,22 +1,24 @@
-# FleetCo Demo Review Sandbox
+# GJ Rentals Demo (from FleetCo Management)
 
-Runnable **FleetCo Management** portal with seeded sample data for side-by-side review.
+Temporary **GJ Rentals** property-management demo branded on the FleetCo Management codebase until a custom domain is connected.
 
-Live production site: [fleetcomanagement.org](https://fleetcomanagement.org)
+Source stack: [fleetco-management](https://github.com/slackjarell-tech/fleetco-management)
 
 ## Demo logins
 
 Passwords are **not stored in source**. Set them via environment variables (or let the sandbox generate them into the gitignored data directory when `ALLOW_GENERATED_DEMO_PASSWORDS=true`):
 
-| Role | Email | Password env |
-|------|-------|----------------|
-| Executive admin | `admin@fleetco.com` | `DEMO_ADMIN_PASSWORD` |
-| Fleet manager | `manager@fleetco.com` | `DEMO_DRIVER_PASSWORD` (shared demo staff seed) |
-| Customer portal | `slackjarell@gmail.com` | `REVIEW_DEMO_PASSWORD` |
-| Drivers | `driver1@fleetco.com` … `driver5@fleetco.com` | `DEMO_DRIVER_PASSWORD` |
-| Owner | `jarell.slack@fleetcomanagement.org` | `OWNER_BOOTSTRAP_PASSWORD` |
+| Role | Email | Password env | Sign-in |
+|------|-------|----------------|---------|
+| Property manager | `pm@demo.gjrentials.com` | `DEMO_DRIVER_PASSWORD` | `/login` |
+| Maintenance tech | `tech@demo.gjrentials.com` | `DEMO_DRIVER_PASSWORD` | `/login` |
+| Tenant | `tenant@demo.gjrentials.com` | `DEMO_DRIVER_PASSWORD` | `/driver/login` |
+| Executive admin | `admin@fleetco.com` | `DEMO_ADMIN_PASSWORD` | `/login` |
+| Owner | `jarell.slack@fleetcomanagement.org` | `OWNER_BOOTSTRAP_PASSWORD` | `/login` |
 
 Also set `JWT_SECRET` in any hosted environment.
+
+Generated passwords (local sandbox) are written to `server/data/generated-demo-credentials.json` (gitignored).
 
 ## Run locally
 
@@ -26,18 +28,19 @@ npm run dev
 ```
 
 - Frontend (Vite) proxies `/api` to the Express server
-- Demo customers, vehicles, loads, and work orders seed automatically in development
+- GJ Rentals + FleetCo demo seed runs when `SEED_DEMO_DATA=true` (enabled by default in `npm run dev` / `npm start` on this branch)
 
 Production-style (built UI + API):
 
 ```bash
-npm run build
-npm start
+npm run start:demo
 ```
-
-`npm start` enables demo seeding for this sandbox. Render production keeps demo seeding off via `render.yaml`.
 
 ## Stack
 
 - `src/` — React frontend (Vite + Tailwind + shadcn/ui)
 - `server/` — Express API + JSON/Postgres datastore
+
+## Demo-branch notes
+
+This branch intentionally omits ops `scripts/` and some deployment docs from git so Cursor publish packs stay free of credential-bearing tooling. Restore those paths from `main` before merging this branch into production FleetCo.

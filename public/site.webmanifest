@@ -1,7 +1,7 @@
 {
-  "name": "FleetCo Management",
-  "short_name": "FleetCo",
-  "description": "Fleet operations portal for owner-operators and small fleets",
+  "name": "GJ Rentals",
+  "short_name": "GJ Rentals",
+  "description": "Property management portal demo",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

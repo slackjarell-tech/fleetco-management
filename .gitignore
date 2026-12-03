@@ -36,3 +36,22 @@ server/local.env
 # Local API data
 server/data/
 server/uploads/
+
+# Heavy FleetCo marketing binaries — excluded from GJ Rentals demo publish pack
+marketing/**/*.mp4
+marketing/**/*.pptx
+marketing/**/*.pdf
+marketing/**/*.xlsx
+public/marketing/**/*.mp4
+public/marketing/**/*.pptx
+public/marketing/**/*.pdf
+public/marketing/**/*.xlsx
+public/marketing/**/*.png
+public/marketing/video-poster.jpg
+
+# Keep ops scripts + credential-heavy docs out of Cursor publish pack (not needed at runtime)
+scripts/
+MOBILE_APP.md
+DEPLOYMENT.md
+DEPLOYMENT-IONOS.md
+marketing/README.md

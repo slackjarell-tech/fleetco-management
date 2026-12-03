@@ -13,22 +13,22 @@ export default function AuthLayout({ title, subtitle, footer, children }) {
 
         <div>
           <blockquote className="text-slate-300 text-xl font-light leading-relaxed mb-6">
-            "The portal gives us full visibility across our entire fleet — fuel, repairs, invoices, all in one place."
+            &quot;One portal for tenants, techs, and property managers — work orders, messages, and unit status without the spreadsheet chase.&quot;
           </blockquote>
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-bold text-sm">JR</div>
+            <div className="w-10 h-10 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-bold text-sm">AR</div>
             <div>
-              <div className="text-white text-sm font-semibold">James R.</div>
-              <div className="text-slate-500 text-xs">Fleet Manager, 47 trucks</div>
+              <div className="text-white text-sm font-semibold">Alex R.</div>
+              <div className="text-slate-500 text-xs">Property Manager · GJ Rentals demo</div>
             </div>
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-4">
           {[
-            { value: '500+', label: 'Vehicles Managed' },
-            { value: '98%', label: 'Uptime Tracked' },
-            { value: '24/7', label: 'Portal Access' },
+            { value: 'Units', label: 'Rental portfolio' },
+            { value: 'WOs', label: 'Maintenance tickets' },
+            { value: '24/7', label: 'Portal access' },
           ].map(s => (
             <div key={s.label} className="bg-slate-900/60 rounded-xl p-4 border border-slate-800">
               <div className="text-amber-400 text-xl font-black">{s.value}</div>

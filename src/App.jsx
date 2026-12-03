@@ -46,7 +46,6 @@ import FleetCommand from './pages/FleetCommand';
 import MyDeliveryRoute from './pages/MyDeliveryRoute';
 import Payroll from './pages/Payroll';
 import RouteBuilder from './pages/RouteBuilder';
-import InvestorOverview from './pages/InvestorOverview';
 import IFTADashboard from './pages/IFTADashboard';
 import TimeClock from './pages/TimeClock';
 import DriverPayrollSummary from './pages/DriverPayrollSummary';
@@ -248,7 +247,7 @@ const AuthenticatedApp = () => {
       <Route path="/jobs/:slug" element={<JobDetailPublic />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
-      <Route path="/overview" element={<InvestorOverview />} />
+      <Route path="/overview" element={<Navigate to="/" replace />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
