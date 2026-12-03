@@ -35,7 +35,6 @@ import {
   canGrantEmployeeEmailAccess,
   normalizeFleetCoEmail,
   isFleetCoDomainEmail,
-  requireFleetCoEmail,
 } from './roles.js';
 import {
   computeNextDueDate,
@@ -641,7 +640,10 @@ function provisionInternalPortalUser({ email, tempPassword, role, employeeNumber
   if (!canGrantEmployeeEmailAccess(actingUser.role)) {
     throw new Error('Only owner or SLT (Senior Leadership Team) can grant employee email and portal access');
   }
-  const normalizedEmail = requireFleetCoEmail(email);
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!normalizedEmail || !normalizedEmail.includes('@')) {
+    throw new Error('A valid email address is required');
+  }
   const internalRoles = ['executive', 'fleet_manager', 'fleet_coordinator'];
   if (!internalRoles.includes(role)) {
     throw new Error('Portal role must be executive, fleet_manager, or fleet_coordinator');
@@ -722,7 +724,10 @@ async function createUserAccount(body, user) {
       throw new Error('Only the owner (JaRell Slack) can create FleetCo employee accounts');
     }
     if (customerId) throw new Error('FleetCo employees are not linked to a customer account');
-    normalizedEmail = requireFleetCoEmail(normalizedEmail);
+    // Any email is allowed — company mailboxes are managed in Google separately.
+    if (!normalizedEmail.includes('@')) {
+      throw new Error('A valid email address is required');
+    }
   } else if (customerRoles.includes(role)) {
     if (canManageCustomerTeam(user.role)) {
       if (!user.customer_id) throw new Error('Your account is not linked to a customer organization');
@@ -914,9 +919,13 @@ function createDomainEmail(body, user) {
     if (!internalRoles.includes(portalRole)) {
       throw new Error('Portal role must be executive, fleet_manager, or fleet_coordinator');
     }
+    // Prefer an explicit full email from the form when provided; Google Workspace is managed outside the portal.
+    const portalEmail = (rawEmail && String(rawEmail).includes('@'))
+      ? String(rawEmail).trim().toLowerCase()
+      : email;
     provisionInternalPortalUser(
       {
-        email,
+        email: portalEmail,
         tempPassword,
         role: portalRole,
         employeeNumber,

@@ -81,7 +81,6 @@ import JobsBoardPublic from './pages/JobsBoardPublic';
 import JobDetailPublic from './pages/JobDetailPublic';
 import HiringHub from './pages/HiringHub';
 import RouteDashboard from './pages/RouteDashboard';
-import DomainEmails from './pages/DomainEmails';
 import DataBackup from './pages/DataBackup';
 import DriverLogin from './pages/driver/DriverLogin';
 import DriverMobileLayout from './components/mobile/DriverMobileLayout';
@@ -193,6 +192,7 @@ const AuthenticatedApp = () => {
           <Route path="navigation" element={<Navigation />} />
           <Route path="fleetpnl" element={<FleetPnL />} />
           <Route path="pd-command" element={<PDCommandTower />} />
+          <Route path="fleet-command" element={<PDCommandTower />} />
           <Route path="my-route" element={<MyDeliveryRoute />} />
           <Route path="payroll" element={<Payroll />} />
           <Route path="route-builder" element={<RouteBuilder />} />
@@ -220,7 +220,6 @@ const AuthenticatedApp = () => {
           <Route path="broker-applications" element={<BrokerApplications />} />
           <Route path="slt-billing" element={<SltBillingHub />} />
           <Route path="eld" element={<EldPortal />} />
-          <Route path="domain-emails" element={<DomainEmails />} />
           <Route path="data-backup" element={<DataBackup />} />
           <Route path="driver-scans" element={<DriverScans />} />
           <Route path="driver-media" element={<DriverMedia />} />

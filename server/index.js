@@ -45,7 +45,22 @@ import {
   canManageCustomerTeam,
   canManageDatastore,
   isFleetCoInternal,
+  canAssignCustomerRole,
+  isCustomerTeamRole,
 } from './roles.js';
+import {
+  assertNotDemotingMasterOwner,
+  assertNotDeletingMasterOwner,
+  isMasterOwnerEmail,
+  isMasterOwnerUser,
+} from './ownerAccess.js';
+import { consumeRateLimit, resetRateLimit } from './rateLimit.js';
+import {
+  assertGenericEntityRead,
+  assertGenericEntityWrite,
+  stripSensitiveFields,
+  stripSensitiveList,
+} from './sensitiveEntities.js';
 import { deliverPasswordReset, resolvePortalLoginEmailForCustomer } from './passwordResetRequest.js';
 import { bulkCreateEntities } from './bulkImport.js';
 import { prepareLoadForCreate, validateLoadForUpdate } from './loadCarrierPayments.js';
@@ -81,9 +96,22 @@ import {
   logStorageStartup,
 } from './mediaStorage.js';
 
+import { getJwtSecret } from './jwtSecret.js';
+import { requireTwilioSignature } from './twilioClient.js';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const JWT_SECRET = process.env.JWT_SECRET || 'fleet-pulse-dev-secret-change-in-production';
+const JWT_SECRET = getJwtSecret();
 const PORT = process.env.PORT || 3001;
+
+const SELF_PROFILE_FIELDS = new Set([
+  'full_name',
+  'phone',
+  'license_number',
+  'license_state',
+  'license_expiry',
+]);
+
+const PRIVILEGED_ROLES = new Set(['owner', 'executive', 'fleet_manager', 'fleet_coordinator']);
 
 const { root: uploadsDir } = ensureUploadDirs();
 const liveRecordingsDir = getLiveRecordingsDir();
@@ -135,19 +163,74 @@ app.post('/api/billing/webhook', express.raw({ type: 'application/json' }), asyn
 app.use(express.json({ limit: '50mb' }));
 app.use('/api/twilio', express.urlencoded({ extended: false }));
 
-/** Serve uploads from persistent disk, falling back to object storage (R2/S3) if local file missing. */
-app.use('/uploads', async (req, res, next) => {
+const DANGEROUS_UPLOAD_EXTS = new Set(['.html', '.htm', '.svg', '.xhtml', '.xml', '.js', '.mjs', '.css']);
+
+function uploadExt(name = '') {
+  return path.extname(String(name)).toLowerCase();
+}
+
+function rejectDangerousUpload(req, res, next) {
+  const original = req.file?.originalname || req.file?.filename || '';
+  const ext = uploadExt(original) || uploadExt(req.file?.filename);
+  if (DANGEROUS_UPLOAD_EXTS.has(ext)) {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try { fs.unlinkSync(req.file.path); } catch { /* ignore */ }
+    }
+    return res.status(400).json({ error: 'This file type is not allowed' });
+  }
+  return next();
+}
+
+function hardenUploadHeaders(res, ext) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('X-Frame-Options', 'DENY');
+  if (DANGEROUS_UPLOAD_EXTS.has(ext) || !ext) {
+    res.type('application/octet-stream');
+  }
+}
+
+/** Serve uploads only with tenant ownership or an object-scoped upload_read JWT. */
+async function authorizeUploadRequest(req, rel) {
+  const token = typeof req.query?.token === 'string' ? req.query.token : '';
+  let tokenPayload = null;
+  if (token) {
+    try {
+      tokenPayload = jwt.verify(token, JWT_SECRET);
+    } catch {
+      tokenPayload = null;
+    }
+  }
+  const { canReadUpload } = await import('./uploadAccess.js');
+  return canReadUpload({ user: req.user, rel, tokenPayload });
+}
+
+app.use('/uploads', authMiddleware, async (req, res, next) => {
   try {
     const rel = (req.path || '').replace(/^\//, '');
     if (!rel || rel.includes('..')) return next();
+    const allowed = await authorizeUploadRequest(req, rel);
+    if (!allowed) {
+      return res.status(403).json({ error: 'Not authorized to access this upload' });
+    }
+    const ext = uploadExt(rel);
+    if (DANGEROUS_UPLOAD_EXTS.has(ext)) {
+      return res.status(404).end();
+    }
+    hardenUploadHeaders(res, ext);
     const localPath = path.join(uploadsDir, rel);
     const normalized = path.normalize(localPath);
     if (normalized.startsWith(path.normalize(uploadsDir)) && fs.existsSync(normalized)) {
-      return res.sendFile(normalized);
+      return res.sendFile(normalized, {
+        headers: {
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+        },
+      });
     }
     const stream = await getReadableStream(`/uploads/${rel}`);
     if (stream) {
-      res.type(path.extname(rel));
+      if (!DANGEROUS_UPLOAD_EXTS.has(ext) && ext) res.type(ext);
       return stream.pipe(res);
     }
     return next();
@@ -157,7 +240,16 @@ app.use('/uploads', async (req, res, next) => {
   }
 });
 
-const upload = multer({ dest: uploadsDir });
+const upload = multer({
+  dest: uploadsDir,
+  fileFilter: (_req, file, cb) => {
+    const ext = uploadExt(file.originalname);
+    if (DANGEROUS_UPLOAD_EXTS.has(ext)) {
+      return cb(new Error('This file type is not allowed'));
+    }
+    return cb(null, true);
+  },
+});
 const liveVideoUpload = multer({
   storage: multer.diskStorage({
     destination: liveRecordingsDir,
@@ -241,6 +333,15 @@ app.post('/api/auth/login', (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
   }
+  // Ignore spoofable X-Forwarded-For — key limits by email + socket address.
+  const socketIp = String(req.socket?.remoteAddress || 'unknown');
+  const emailLimit = consumeRateLimit('login-email', email || 'none', { limit: 10, windowMs: 15 * 60 * 1000 });
+  const ipLimit = consumeRateLimit('login-ip', socketIp, { limit: 40, windowMs: 15 * 60 * 1000 });
+  if (!emailLimit.ok || !ipLimit.ok) {
+    const retry = Math.max(emailLimit.retryAfterSec || 0, ipLimit.retryAfterSec || 0);
+    res.set('Retry-After', String(retry));
+    return res.status(429).json({ error: 'Too many login attempts. Try again later.' });
+  }
   const row = getUserRowByEmail(email);
   if (!row || !row.password_hash || !bcrypt.compareSync(password, row.password_hash)) {
     return res.status(401).json({ error: 'Invalid email or password' });
@@ -248,6 +349,7 @@ app.post('/api/auth/login', (req, res) => {
   if (row.status === 'suspended') {
     return res.status(403).json({ error: 'This account is suspended. Contact your fleet administrator.' });
   }
+  resetRateLimit('login-email', email);
   const user = findUserById(row.id);
   const token = signToken(user.id);
   const mustChangePassword = userMustChangePassword(email);
@@ -265,12 +367,18 @@ app.post('/api/auth/register', (req, res) => {
   const user = createUser({ email, passwordHash: hash, role: 'user' });
   const code = String(Math.floor(100000 + Math.random() * 900000));
   db.setOtp(email.toLowerCase(), code, Date.now() + 3600000);
-  console.log(`[OTP for ${email}]: ${code}`);
-  res.json({ success: true, message: 'Registration successful. Check server console for OTP in dev mode.' });
+  console.log(`[OTP] issued for ${email} (code not logged)`);
+  res.json({ success: true, message: 'Registration successful. Use the verification code sent for your account.' });
 });
 
 app.post('/api/auth/register-broker', async (req, res) => {
   try {
+    const socketIp = String(req.socket?.remoteAddress || 'unknown');
+    const ipLimit = consumeRateLimit('broker-register-ip', socketIp, { limit: 5, windowMs: 60 * 60 * 1000 });
+    if (!ipLimit.ok) {
+      res.set('Retry-After', String(ipLimit.retryAfterSec || 60));
+      return res.status(429).json({ error: 'Too many registration attempts. Try again later.' });
+    }
     const { registerFreightBroker } = await import('./brokerRegistration.js');
     const result = await registerFreightBroker(req.body);
     const token = signToken(result.user.id);
@@ -281,26 +389,66 @@ app.post('/api/auth/register-broker', async (req, res) => {
 });
 
 app.post('/api/auth/verify-otp', (req, res) => {
-  const { email, otpCode } = req.body;
-  const row = db.getOtp(email);
-  const user = findUserByEmail(email);
-  if (!user) return res.status(404).json({ error: 'User not found' });
-  if (process.env.NODE_ENV === 'production' && row && row.code !== otpCode) {
-    return res.status(400).json({ error: 'Invalid verification code' });
+  // Public registration (and thus OTP login) is disabled in production.
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(403).json({ error: 'OTP verification is disabled' });
   }
+
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const otpCode = typeof req.body?.otpCode === 'string' ? req.body.otpCode.trim() : '';
+  const ip = String(req.socket?.remoteAddress || 'unknown');
+  if (!email) return res.status(400).json({ error: 'Email required' });
   if (!otpCode || otpCode.length < 6) {
     return res.status(400).json({ error: 'Invalid verification code' });
   }
+
+  const emailLimit = consumeRateLimit('otp-verify-email', email, { limit: 5, windowMs: 15 * 60 * 1000 });
+  const ipLimit = consumeRateLimit('otp-verify-ip', ip, { limit: 20, windowMs: 15 * 60 * 1000 });
+  if (!emailLimit.ok || !ipLimit.ok) {
+    const retry = Math.max(emailLimit.retryAfterSec || 0, ipLimit.retryAfterSec || 0);
+    res.set('Retry-After', String(retry));
+    return res.status(429).json({ error: 'Too many attempts. Try again later.' });
+  }
+
+  const user = findUserByEmail(email);
+  const row = db.getOtp(email);
+  if (!user || !row || row.code !== otpCode) {
+    return res.status(400).json({ error: 'Invalid verification code' });
+  }
+  if (row.expires_at && Number(row.expires_at) < Date.now()) {
+    db.deleteOtp(email);
+    return res.status(400).json({ error: 'Verification code expired' });
+  }
+
   db.deleteOtp(email);
+  resetRateLimit('otp-verify-email', email);
   const token = signToken(user.id);
   res.json({ access_token: token, user });
 });
 
 app.post('/api/auth/resend-otp', (req, res) => {
-  const { email } = req.body;
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  db.setOtp(email.toLowerCase(), code, Date.now() + 3600000);
-  console.log(`[OTP resent for ${email}]: ${code}`);
+  if (process.env.NODE_ENV === 'production') {
+    return res.status(403).json({ error: 'OTP verification is disabled' });
+  }
+
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const ip = String(req.socket?.remoteAddress || 'unknown');
+  if (!email) return res.status(400).json({ error: 'Email required' });
+
+  const emailLimit = consumeRateLimit('otp-resend-email', email, { limit: 3, windowMs: 15 * 60 * 1000 });
+  const ipLimit = consumeRateLimit('otp-resend-ip', ip, { limit: 10, windowMs: 15 * 60 * 1000 });
+  if (!emailLimit.ok || !ipLimit.ok) {
+    const retry = Math.max(emailLimit.retryAfterSec || 0, ipLimit.retryAfterSec || 0);
+    res.set('Retry-After', String(retry));
+    return res.status(429).json({ error: 'Too many requests. Try again later.' });
+  }
+
+  // Always return success — do not reveal whether the account exists.
+  if (findUserByEmail(email)) {
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    db.setOtp(email, code, Date.now() + 10 * 60 * 1000);
+    console.log(`[OTP] resent for ${email} (code not logged)`);
+  }
   res.json({ success: true });
 });
 
@@ -327,7 +475,12 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 });
 
 app.patch('/api/auth/me', requireAuth, (req, res) => {
-  const updated = updateUser(req.user.id, req.body);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const patch = {};
+  for (const key of SELF_PROFILE_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(body, key)) patch[key] = body[key];
+  }
+  const updated = updateUser(req.user.id, patch);
   res.json(updated);
 });
 
@@ -352,9 +505,17 @@ app.post('/api/auth/change-password', requireAuth, (req, res) => {
 });
 
 app.post('/api/auth/reset-password-request', async (req, res) => {
-  const { email } = req.body;
-  if (!email || typeof email !== 'string') {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!email) {
     return res.status(400).json({ error: 'Email is required' });
+  }
+  const socketIp = String(req.socket?.remoteAddress || 'unknown');
+  const emailLimit = consumeRateLimit('pwd-reset-email', email, { limit: 3, windowMs: 15 * 60 * 1000 });
+  const ipLimit = consumeRateLimit('pwd-reset-ip', socketIp, { limit: 10, windowMs: 15 * 60 * 1000 });
+  if (!emailLimit.ok || !ipLimit.ok) {
+    const retry = Math.max(emailLimit.retryAfterSec || 0, ipLimit.retryAfterSec || 0);
+    res.set('Retry-After', String(retry));
+    return res.status(429).json({ error: 'Too many password reset requests. Try again later.' });
   }
 
   await deliverPasswordReset(email);
@@ -418,6 +579,12 @@ app.post('/api/auth/reset-password', (req, res) => {
   if (String(newPassword).length < 8) {
     return res.status(400).json({ error: 'Password must be at least 8 characters' });
   }
+  const socketIp = String(req.socket?.remoteAddress || 'unknown');
+  const ipLimit = consumeRateLimit('pwd-reset-confirm-ip', socketIp, { limit: 20, windowMs: 15 * 60 * 1000 });
+  if (!ipLimit.ok) {
+    res.set('Retry-After', String(ipLimit.retryAfterSec || 60));
+    return res.status(429).json({ error: 'Too many attempts. Try again later.' });
+  }
   try {
     const payload = jwt.verify(resetToken, JWT_SECRET);
     if (payload.type !== 'reset') throw new Error('Invalid token');
@@ -459,31 +626,9 @@ app.get('/api/system/live-status', async (_req, res) => {
   }
 });
 
-const groqSetupEmailCooldown = new Map();
-
-/** Send Groq AI setup instructions (rate-limited). Defaults to support inbox. */
-app.post('/api/public/groq-setup-email', async (req, res) => {
-  try {
-    const to = (req.body?.email || 'support@fleetcomanagement.org').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-      return res.status(400).json({ error: 'Valid email required' });
-    }
-    const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
-    const last = groqSetupEmailCooldown.get(ip);
-    if (last && Date.now() - last < 60_000) {
-      return res.status(429).json({ error: 'Please wait a minute before requesting again' });
-    }
-    groqSetupEmailCooldown.set(ip, Date.now());
-
-    const { sendGroqSetupEmail } = await import('./groqSetupEmail.js');
-    const result = await sendGroqSetupEmail(to);
-    if (!result.success) {
-      return res.status(result.skipped ? 503 : 502).json(result);
-    }
-    res.json({ success: true, to, id: result.id });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+/** Previously allowed unauthenticated outbound email — permanently disabled. */
+app.post('/api/public/groq-setup-email', (_req, res) => {
+  return res.status(403).json({ error: 'This endpoint is disabled. Use the signed-in SLT marketing tools.' });
 });
 
 app.get('/api/slt/system/readiness', requireAuth, async (req, res) => {
@@ -519,9 +664,16 @@ app.get('/api/marketing-ai/status', async (_req, res) => {
 
 app.post('/api/marketing-ai/conversations', async (req, res) => {
   try {
-    const { createPublicMarketingConversation, guestKey } = await import('./marketingAiSessions.js');
-    const guestId = guestKey(req);
-    const conversation = createPublicMarketingConversation(guestId);
+    const {
+      createPublicMarketingConversation,
+      guestKey,
+      conversationGuestId,
+      consumePublicGuideQuota,
+    } = await import('./marketingAiSessions.js');
+    if (!consumePublicGuideQuota(guestKey(req))) {
+      return res.status(429).json({ error: 'Too many requests — try again later' });
+    }
+    const conversation = createPublicMarketingConversation(conversationGuestId(req));
     res.json(conversation);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -530,7 +682,10 @@ app.post('/api/marketing-ai/conversations', async (req, res) => {
 
 app.post('/api/marketing-ai/conversations/:id/messages', async (req, res) => {
   try {
-    const { appendPublicMessage, savePublicMarketingConversation } = await import('./marketingAiSessions.js');
+    const {
+      appendPublicMessage,
+      savePublicMarketingConversation,
+    } = await import('./marketingAiSessions.js');
     const { content } = req.body || {};
     const result = appendPublicMessage(req, req.params.id, content);
     if (result.error) {
@@ -538,12 +693,12 @@ app.post('/api/marketing-ai/conversations/:id/messages', async (req, res) => {
     }
 
     const { conversation, guestId } = result;
-    const { message, actions, ai_status } = await runAgent({
-      user: null,
-      guest: { id: guestId },
-      messages: conversation.messages,
-      agentName: 'fleetco_guide',
-    });
+    // Public guide is rule-based only — never spend paid LLM quota for anonymous visitors.
+    const { runPublicGuideBot } = await import('./marketingPublicGuide.js');
+    const out = await runPublicGuideBot({ id: guestId }, conversation.messages);
+    const message = out.message || { role: 'assistant', content: 'How can FleetCo help your fleet?' };
+    const actions = out.actions || [];
+    const ai_status = { configured: false, mode: 'rule_based', public: true, ...(out.ai_status || {}) };
 
     conversation.messages.push({
       role: 'assistant',
@@ -779,7 +934,7 @@ app.post('/api/revan/sms-brief', requireAuth, async (req, res) => {
 });
 
 /** Direct Jarvis chat — survives conversation DB issues */
-app.post('/api/twilio/revan/voice', async (req, res) => {
+app.post('/api/twilio/revan/voice', requireTwilioSignature, async (req, res) => {
   try {
     const { handleRevanVoiceInbound } = await import('./revanVoiceWebhook.js');
     await handleRevanVoiceInbound(req, res);
@@ -789,7 +944,12 @@ app.post('/api/twilio/revan/voice', async (req, res) => {
   }
 });
 
-app.get('/api/twilio/revan/voice/outbound', async (req, res) => {
+app.get('/api/twilio/revan/voice/outbound', requireTwilioSignature, async (req, res) => {
+  // Token is required inside the handler; refuse empty probes early.
+  if (!req.query?.token) {
+    res.type('text/xml').send('<Response><Say>Revan call authorization failed.</Say></Response>');
+    return;
+  }
   try {
     const { handleRevanVoiceOutbound } = await import('./revanVoiceWebhook.js');
     await handleRevanVoiceOutbound(req, res);
@@ -799,7 +959,7 @@ app.get('/api/twilio/revan/voice/outbound', async (req, res) => {
   }
 });
 
-app.post('/api/twilio/revan/voice/outbound', async (req, res) => {
+app.post('/api/twilio/revan/voice/outbound', requireTwilioSignature, async (req, res) => {
   try {
     const { handleRevanVoiceOutbound } = await import('./revanVoiceWebhook.js');
     await handleRevanVoiceOutbound(req, res);
@@ -809,7 +969,7 @@ app.post('/api/twilio/revan/voice/outbound', async (req, res) => {
   }
 });
 
-app.post('/api/twilio/revan/voice/gather', async (req, res) => {
+app.post('/api/twilio/revan/voice/gather', requireTwilioSignature, async (req, res) => {
   try {
     const { handleRevanVoiceGather } = await import('./revanVoiceWebhook.js');
     await handleRevanVoiceGather(req, res);
@@ -819,7 +979,7 @@ app.post('/api/twilio/revan/voice/gather', async (req, res) => {
   }
 });
 
-app.post('/api/twilio/revan/sms', async (req, res) => {
+app.post('/api/twilio/revan/sms', requireTwilioSignature, async (req, res) => {
   try {
     const { handleRevanSmsInbound } = await import('./revanVoiceWebhook.js');
     await handleRevanSmsInbound(req, res);
@@ -1100,13 +1260,13 @@ app.get('/api/billing/status', requireAuth, async (req, res) => {
   }
 });
 
-app.post('/api/billing/checkout-session', authMiddleware, async (req, res) => {
+app.post('/api/billing/checkout-session', requireAuth, async (req, res) => {
   try {
     const { createCheckoutWithFallback } = await import('./stripeBilling.js');
     const result = await createCheckoutWithFallback(req.body, req.user);
     res.json(result);
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    res.status(err.status || 400).json({ error: err.message });
   }
 });
 
@@ -1273,9 +1433,21 @@ function handleUserEntity(req, res, action) {
     if (canManageCustomerTeam(req.user.role) && effectiveCustomerId && effectiveCustomerId !== req.user.customer_id) {
       return res.status(403).json({ error: 'You can only add users to your own organization' });
     }
-    const hash = bcrypt.hashSync(password || 'changeme123', 10);
+    if (!password || String(password).length < 8) {
+      return res.status(400).json({ error: 'Password required (min 8 characters)' });
+    }
+    const requestedRole = rest.role || 'driver';
+    if (PRIVILEGED_ROLES.has(requestedRole) && req.user.role !== 'owner') {
+      return res.status(403).json({ error: 'Only the owner can create privileged staff roles' });
+    }
+    if (canManageCustomerTeam(req.user.role) && !canListAllUsers(req.user.role)) {
+      if (PRIVILEGED_ROLES.has(requestedRole) || requestedRole === 'owner') {
+        return res.status(403).json({ error: 'Forbidden role' });
+      }
+    }
+    const hash = bcrypt.hashSync(String(password), 10);
     let employeeNumber = rest.employee_number || rest.employeeNumber;
-    if (isDriverCapableUser({ role: rest.role, customer_id: effectiveCustomerId }) && !employeeNumber) {
+    if (isDriverCapableUser({ role: requestedRole, customer_id: effectiveCustomerId }) && !employeeNumber) {
       employeeNumber = generateNextDriverNumber();
     }
     const user = createUser({
@@ -1283,7 +1455,7 @@ function handleUserEntity(req, res, action) {
       passwordHash: hash,
       customerId: effectiveCustomerId,
       fullName: rest.full_name || rest.fullName,
-      role: rest.role,
+      role: requestedRole,
       employeeNumber,
     });
     return res.status(201).json(user);
@@ -1298,7 +1470,117 @@ function handleUserEntity(req, res, action) {
     if (!allowed.length) {
       return res.status(403).json({ error: 'Forbidden' });
     }
-    const updated = updateUser(req.params.id, req.body);
+
+    const targetIsMasterOwner = isMasterOwnerUser(target) || isMasterOwnerEmail(target.email);
+    const actorIsMasterOwner = isMasterOwnerEmail(req.user.email) && req.user.role === 'owner';
+
+    // Nobody except the master owner may change the master owner account via this endpoint.
+    if (targetIsMasterOwner && !actorIsMasterOwner) {
+      return res.status(403).json({ error: 'The master owner account cannot be modified by staff' });
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const patch = {};
+    const safeFields = [
+      'full_name',
+      'phone',
+      'license_number',
+      'license_state',
+      'license_expiry',
+      'employee_number',
+      'sidebar_modules',
+      'status',
+      'email',
+    ];
+    for (const key of safeFields) {
+      if (Object.prototype.hasOwnProperty.call(body, key)) patch[key] = body[key];
+    }
+
+    // Master owner email/status/sidebar cannot be changed through entity PATCH (even by owner —
+    // use dedicated profile/password routes for self-service).
+    if (targetIsMasterOwner) {
+      delete patch.email;
+      delete patch.status;
+      delete patch.sidebar_modules;
+      delete patch.role;
+      delete patch.customer_id;
+    }
+
+    const actorIsInternal = canListAllUsers(req.user.role) || req.user.role === 'owner';
+    const actorIsCustomerAdmin = canManageCustomerTeam(req.user.role) && !actorIsInternal;
+
+    if (Object.prototype.hasOwnProperty.call(body, 'role')) {
+      const nextRole = body.role;
+      if (targetIsMasterOwner) {
+        return res.status(403).json({ error: 'The master owner role cannot be changed here' });
+      }
+      if (PRIVILEGED_ROLES.has(nextRole) || nextRole === 'owner') {
+        if (req.user.role !== 'owner') {
+          return res.status(403).json({ error: 'Only the owner can assign privileged roles' });
+        }
+        patch.role = nextRole;
+      } else if (actorIsInternal) {
+        patch.role = nextRole;
+      } else if (actorIsCustomerAdmin) {
+        if (!canAssignCustomerRole(req.user.role, nextRole) || !isCustomerTeamRole(nextRole)) {
+          return res.status(403).json({ error: 'Forbidden role' });
+        }
+        if (target.id === req.user.id && nextRole !== target.role) {
+          return res.status(403).json({ error: 'You cannot change your own role' });
+        }
+        patch.role = nextRole;
+      } else {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'customer_id')) {
+      if (targetIsMasterOwner) {
+        return res.status(403).json({ error: 'The master owner cannot be assigned to a customer' });
+      }
+      if (!actorIsInternal) {
+        return res.status(403).json({ error: 'Cannot change organization assignment' });
+      }
+      patch.customer_id = body.customer_id;
+    }
+
+    // Never accept raw password_hash. Optional password field is hashed server-side.
+    if (Object.prototype.hasOwnProperty.call(body, 'password_hash')) {
+      return res.status(403).json({ error: 'Direct password hash updates are not allowed' });
+    }
+    if (body.password) {
+      // Owner / master owner passwords: only the master owner (prefer /api/auth/change-password).
+      if (targetIsMasterOwner) {
+        return res.status(403).json({
+          error: 'Use Change Password to update the master owner password — staff cannot reset it',
+        });
+      }
+      if (target.role === 'owner' && !actorIsMasterOwner) {
+        return res.status(403).json({ error: 'Only the master owner can reset an owner password' });
+      }
+      // Privileged staff passwords: owner-only. Prevents fleet_coordinator escalating via executive login.
+      if (PRIVILEGED_ROLES.has(target.role)) {
+        if (req.user.role !== 'owner') {
+          return res.status(403).json({
+            error: 'Only the owner can reset passwords for FleetCo staff roles — use Send Password Reset instead',
+          });
+        }
+      } else if (!actorIsInternal && !(actorIsCustomerAdmin && target.customer_id === req.user.customer_id)) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+      if (String(body.password).length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+      }
+      patch.password_hash = bcrypt.hashSync(String(body.password), 10);
+    }
+
+    try {
+      assertNotDemotingMasterOwner(target, patch);
+    } catch (err) {
+      return res.status(err.status || 403).json({ error: err.message });
+    }
+
+    const updated = updateUser(req.params.id, patch);
     if (!updated) return res.status(404).json({ error: 'Not found' });
     return res.json(updated);
   }
@@ -1307,6 +1589,7 @@ function handleUserEntity(req, res, action) {
     const target = findUserById(req.params.id);
     if (!target) return res.status(404).json({ error: 'Not found' });
     try {
+      assertNotDeletingMasterOwner(target);
       assertDeleteAllowed('User', ctx, req.user);
     } catch (err) {
       return res.status(err.status || 403).json({ error: err.message });
@@ -1324,27 +1607,33 @@ app.get('/api/entities/:type', requireAuth, (req, res) => {
   const { type } = req.params;
   if (!ENTITY_NAMES.includes(type)) return res.status(404).json({ error: 'Unknown entity' });
   if (type === 'User') return handleUserEntity(req, res, 'list');
+  const access = assertGenericEntityRead(type, req.user);
+  if (!access.ok) return res.status(access.status).json({ error: access.error });
   const ctx = getEntityContext(req);
   const { sort, limit } = req.query;
   let items = listEntities(type, sort, limit ? parseInt(limit, 10) : undefined);
   items = filterEntitiesForContext(type, items, ctx, ctx.scopeIndex);
-  res.json(items);
+  res.json(stripSensitiveList(type, items));
 });
 
 app.post('/api/entities/:type/filter', requireAuth, (req, res) => {
   const { type } = req.params;
   if (!ENTITY_NAMES.includes(type)) return res.status(404).json({ error: 'Unknown entity' });
   if (type === 'User') return handleUserEntity(req, res, 'filter');
+  const access = assertGenericEntityRead(type, req.user);
+  if (!access.ok) return res.status(access.status).json({ error: access.error });
   const ctx = getEntityContext(req);
   const { criteria, sort, limit } = req.body;
   let items = filterEntities(type, criteria || {}, sort, limit);
   items = filterEntitiesForContext(type, items, ctx, ctx.scopeIndex);
-  res.json(items);
+  res.json(stripSensitiveList(type, items));
 });
 
 app.get('/api/entities/:type/:id', requireAuth, (req, res) => {
   const { type, id } = req.params;
   if (type === 'User') return handleUserEntity(req, res, 'get');
+  const access = assertGenericEntityRead(type, req.user);
+  if (!access.ok) return res.status(access.status).json({ error: access.error });
   const ctx = getEntityContext(req);
   const item = getEntity(type, id);
   if (!item) return res.status(404).json({ error: 'Not found' });
@@ -1353,14 +1642,23 @@ app.get('/api/entities/:type/:id', requireAuth, (req, res) => {
   } catch (err) {
     return res.status(err.status || 403).json({ error: err.message });
   }
-  res.json(item);
+  res.json(stripSensitiveFields(type, item));
 });
 
 app.post('/api/entities/:type', requireAuth, async (req, res) => {
   const { type } = req.params;
   if (type === 'User') return handleUserEntity(req, res, 'create');
+  const writeAccess = assertGenericEntityWrite(type, req.user, null, req.body);
+  if (!writeAccess.ok) return res.status(writeAccess.status).json({ error: writeAccess.error });
   const ctx = getEntityContext(req);
-  let payload = stampEntityForCreate(type, req.body, ctx);
+  let body = req.body;
+  if (type === 'Customer') {
+    const { sanitizeCustomerWrite } = await import('./customerEntityGuard.js');
+    const sanitized = sanitizeCustomerWrite(req.user, body, { isCreate: true });
+    if (!sanitized.ok) return res.status(sanitized.status).json({ error: sanitized.error });
+    body = sanitized.data;
+  }
+  let payload = stampEntityForCreate(type, body, ctx);
   if (type === 'Customer') {
     payload = stampCustomerNumber({
       driver_dual_camera_enabled: true,
@@ -1427,6 +1725,11 @@ app.post('/api/entities/:type', requireAuth, async (req, res) => {
 app.post('/api/entities/:type/bulk', requireAuth, (req, res) => {
   const { type } = req.params;
   if (!ENTITY_NAMES.includes(type)) return res.status(404).json({ error: 'Unknown entity' });
+  const writeAccess = assertGenericEntityWrite(type, req.user, null, {});
+  if (!writeAccess.ok) return res.status(writeAccess.status).json({ error: writeAccess.error });
+  if (type === 'User' && !canMutateUsers(req.user)) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
   const records = req.body?.records;
   if (!Array.isArray(records) || records.length === 0) {
     return res.status(400).json({ error: 'records array required' });
@@ -1441,6 +1744,8 @@ app.post('/api/entities/:type/bulk', requireAuth, (req, res) => {
 app.patch('/api/entities/:type/:id', requireAuth, async (req, res) => {
   const { type, id } = req.params;
   if (type === 'User') { req.params.id = id; return handleUserEntity(req, res, 'update'); }
+  const writeAccess = assertGenericEntityWrite(type, req.user, null, req.body);
+  if (!writeAccess.ok) return res.status(writeAccess.status).json({ error: writeAccess.error });
   const ctx = getEntityContext(req);
   const existing = getEntity(type, id);
   if (!existing) return res.status(404).json({ error: 'Not found' });
@@ -1448,6 +1753,12 @@ app.patch('/api/entities/:type/:id', requireAuth, async (req, res) => {
     assertEntityAccess(type, existing, ctx, ctx.scopeIndex);
   } catch (err) {
     return res.status(err.status || 403).json({ error: err.message });
+  }
+  if (type === 'Customer') {
+    const { sanitizeCustomerWrite } = await import('./customerEntityGuard.js');
+    const sanitized = sanitizeCustomerWrite(req.user, req.body, { isCreate: false });
+    if (!sanitized.ok) return res.status(sanitized.status).json({ error: sanitized.error });
+    req.body = sanitized.data;
   }
   if (type === 'WorkOrder' && ctx.customerId) {
     const index = ctx.scopeIndex || buildScopeIndex(ctx.customerId);
@@ -1541,6 +1852,8 @@ app.patch('/api/entities/:type/:id', requireAuth, async (req, res) => {
 app.delete('/api/entities/:type/:id', requireAuth, async (req, res) => {
   const { type, id } = req.params;
   if (type === 'User') { req.params.id = id; return handleUserEntity(req, res, 'delete'); }
+  const writeAccess = assertGenericEntityWrite(type, req.user, getEntity(type, id), {});
+  if (!writeAccess.ok) return res.status(writeAccess.status).json({ error: writeAccess.error });
   if (type === 'WorkOrder' && req.user?.customer_id) {
     const { isWorkOrderCommentOnlyRole } = await import('./workOrderComments.js');
     if (isWorkOrderCommentOnlyRole(req.user.role)) {
@@ -1610,7 +1923,7 @@ app.post('/api/accounting/purchase-orders/:id/email', requireAuth, async (req, r
   }
 });
 
-app.post('/api/functions/:name', authMiddleware, async (req, res) => {
+app.post('/api/functions/:name', requireAuth, async (req, res) => {
   try {
     const ctx = getEntityContext(req);
     const result = await invokeFunction(req.params.name, req.body, req.user, ctx);
@@ -1620,9 +1933,20 @@ app.post('/api/functions/:name', authMiddleware, async (req, res) => {
   }
 });
 
-app.post('/api/integrations/upload', requireAuth, upload.single('file'), async (req, res) => {
+app.post('/api/integrations/upload', requireAuth, (req, res, next) => {
+  upload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message || 'Upload failed' });
+    return next();
+  });
+}, rejectDangerousUpload, async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
   const fileUrl = `/uploads/${req.file.filename}`;
+  try {
+    const { recordUploadOwnership } = await import('./uploadAccess.js');
+    recordUploadOwnership(fileUrl, req.user);
+  } catch (err) {
+    console.warn('[upload] ownership record failed:', err.message);
+  }
   try {
     await replicateToObjectStorage(req.file.path, fileUrl, req.file.mimetype);
   } catch (err) {
@@ -1634,6 +1958,12 @@ app.post('/api/integrations/upload', requireAuth, upload.single('file'), async (
 app.post('/api/live-recordings/upload', requireAuth, liveVideoUpload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No video uploaded' });
   const fileUrl = `/uploads/live-recordings/${req.file.filename}`;
+  try {
+    const { recordUploadOwnership } = await import('./uploadAccess.js');
+    recordUploadOwnership(fileUrl, req.user);
+  } catch (err) {
+    console.warn('[live-recordings] ownership record failed:', err.message);
+  }
   try {
     await replicateToObjectStorage(req.file.path, fileUrl, req.file.mimetype || 'video/webm');
   } catch (err) {
@@ -1656,6 +1986,10 @@ app.post('/api/live-recordings/chunk', requireAuth, liveChunkUpload.single('file
       return res.status(400).json({ error: 'sessionId and seq are required' });
     }
     const { filePath, fileUrl } = writeLiveChunkFile(sessionId, seq, ext, req.file.buffer);
+    try {
+      const { recordUploadOwnership } = await import('./uploadAccess.js');
+      recordUploadOwnership(fileUrl, req.user);
+    } catch (_) { /* non-fatal */ }
     try {
       await replicateToObjectStorage(filePath, fileUrl, req.file.mimetype || `video/${ext}`);
     } catch (err) {
@@ -1698,6 +2032,10 @@ app.post('/api/live-recordings/preview-frame', requireAuth, livePreviewUpload.si
       return res.status(400).json({ error: 'sessionId and seq are required' });
     }
     const { filePath, fileUrl } = writeLivePreviewFile(sessionId, seq, req.file.buffer);
+    try {
+      const { recordUploadOwnership } = await import('./uploadAccess.js');
+      recordUploadOwnership(fileUrl, req.user);
+    } catch (_) { /* non-fatal */ }
     try {
       await replicateToObjectStorage(filePath, fileUrl, req.file.mimetype || 'image/jpeg');
     } catch (err) {
@@ -1778,6 +2116,9 @@ app.get('/api/live-recordings/:id/download', requireAuth, async (req, res) => {
 });
 
 app.post('/api/integrations/llm', requireAuth, async (req, res) => {
+  if (!isInternalRole(req.user?.role) && req.user?.role !== 'owner') {
+    return res.status(403).json({ error: 'FleetCo staff access required for LLM integrations' });
+  }
   try {
     const result = await simpleLLM({ prompt: req.body?.prompt, user: req.user });
     res.json(result);
@@ -1787,15 +2128,15 @@ app.post('/api/integrations/llm', requireAuth, async (req, res) => {
 });
 
 app.get('/api/admin/datastore', requireAuth, (req, res) => {
-  if (!canManageDatastore(req.user.role)) {
-    return res.status(403).json({ error: 'Executive or SLT access required' });
+  if (!canManageDatastore(req.user.role) || !isMasterOwnerEmail(req.user.email)) {
+    return res.status(403).json({ error: 'Master owner access required' });
   }
   res.json({ success: true, stats: getStoreStats() });
 });
 
 app.get('/api/admin/datastore/export', requireAuth, (req, res) => {
-  if (!canManageDatastore(req.user.role)) {
-    return res.status(403).json({ error: 'Executive or SLT access required' });
+  if (!canManageDatastore(req.user.role) || !isMasterOwnerEmail(req.user.email)) {
+    return res.status(403).json({ error: 'Master owner access required' });
   }
   const backup = buildFullBackup(req.user);
   const filename = `fleetco-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1805,8 +2146,8 @@ app.get('/api/admin/datastore/export', requireAuth, (req, res) => {
 });
 
 app.get('/api/admin/datastore/credentials', requireAuth, (req, res) => {
-  if (!canManageDatastore(req.user.role)) {
-    return res.status(403).json({ error: 'Executive or SLT access required' });
+  if (!canManageDatastore(req.user.role) || !isMasterOwnerEmail(req.user.email)) {
+    return res.status(403).json({ error: 'Master owner access required' });
   }
   res.json({
     success: true,
@@ -1815,8 +2156,8 @@ app.get('/api/admin/datastore/credentials', requireAuth, (req, res) => {
 });
 
 app.post('/api/admin/datastore/import', requireAuth, async (req, res) => {
-  if (!canManageDatastore(req.user.role)) {
-    return res.status(403).json({ error: 'Executive or SLT access required' });
+  if (!canManageDatastore(req.user.role) || !isMasterOwnerEmail(req.user.email)) {
+    return res.status(403).json({ error: 'Master owner access required' });
   }
   if (req.body?.confirm !== true) {
     return res.status(400).json({
@@ -1825,7 +2166,7 @@ app.post('/api/admin/datastore/import', requireAuth, async (req, res) => {
   }
   const payload = req.body.backup || req.body;
   try {
-    const result = await restoreFromBackup(payload);
+    const result = await restoreFromBackup(payload, { preserveMasterOwner: true });
     const { repairCustomerPortalLogins } = await import('./repairCustomerLogins.js');
     const repair = repairCustomerPortalLogins();
     const { flushDatabase } = await import('./storePersist.js');
@@ -1837,8 +2178,8 @@ app.post('/api/admin/datastore/import', requireAuth, async (req, res) => {
 });
 
 app.post('/api/admin/datastore/validate', requireAuth, (req, res) => {
-  if (!canManageDatastore(req.user.role)) {
-    return res.status(403).json({ error: 'Executive or SLT access required' });
+  if (!canManageDatastore(req.user.role) || !isMasterOwnerEmail(req.user.email)) {
+    return res.status(403).json({ error: 'Master owner access required' });
   }
   try {
     const payload = req.body.backup || req.body;
@@ -1850,8 +2191,8 @@ app.post('/api/admin/datastore/validate', requireAuth, (req, res) => {
 
 /** @deprecated use GET /api/admin/datastore/export */
 app.post('/api/admin/datastore/backup', requireAuth, (req, res) => {
-  if (!canManageDatastore(req.user.role)) {
-    return res.status(403).json({ error: 'Executive or SLT access required' });
+  if (!canManageDatastore(req.user.role) || !isMasterOwnerEmail(req.user.email)) {
+    return res.status(403).json({ error: 'Master owner access required' });
   }
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Disposition', `attachment; filename="fleetco-backup-${Date.now()}.json"`);
@@ -1907,9 +2248,13 @@ async function startServer() {
     import('./sltMarketing.js').then(({ startSltMarketingScheduler }) => {
       startSltMarketingScheduler();
     }).catch((err) => console.warn('[slt-marketing] scheduler not started', err.message));
-    import('./marketingAutopilot.js').then(({ startMarketingAutopilotScheduler }) => {
-      startMarketingAutopilotScheduler();
-    }).catch((err) => console.warn('[marketing-autopilot] scheduler not started', err.message));
+    if (process.env.MARKETING_AUTOPILOT_DISABLED === 'true') {
+      console.log('[marketing-autopilot] disabled (MARKETING_AUTOPILOT_DISABLED=true)');
+    } else {
+      import('./marketingAutopilot.js').then(({ startMarketingAutopilotScheduler }) => {
+        startMarketingAutopilotScheduler();
+      }).catch((err) => console.warn('[marketing-autopilot] scheduler not started', err.message));
+    }
     import('./revanScheduler.js').then(({ startRevanScheduler }) => {
       startRevanScheduler();
     }).catch((err) => console.warn('[revan] scheduler not started', err.message));

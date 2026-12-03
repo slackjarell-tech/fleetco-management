@@ -65,7 +65,6 @@ export const INTERNAL_ONLY_PATHS = new Set([
   '/portal/load-marketplace',
   '/portal/fleetco-payroll',
   '/portal/customer-insights',
-  '/portal/domain-emails',
   '/portal/data-backup',
   '/portal/advertisement',
   '/portal/dev-feedback',

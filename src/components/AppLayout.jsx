@@ -6,7 +6,7 @@ import {
   BarChart2, ClipboardList, Building2, Users, ClipboardCheck, Wrench, UserCheck,
   Archive, Calendar, Cpu, Store, Bot, Crown, MessageCircle, Navigation, TrendingUp,
   Map, Route, DollarSign, Globe, Clock, ShieldCheck, AlertTriangle, Award, Lightbulb,
-  MapPin, Megaphone, Zap, Mail, ScanLine, Video, Upload, Warehouse, Search,
+  MapPin, Megaphone, Zap, ScanLine, Video, Upload, Warehouse, Search,
   ChevronDown, KeyRound, Bell, Database, Calculator, Smartphone, CreditCard, Briefcase, BookOpen,
 } from 'lucide-react';
 import { DRIVER_APP } from '@/lib/platform';
@@ -52,9 +52,9 @@ const NAV_GROUPS = [
     items: [
       { label: 'Load Board', icon: Package, path: '/portal/loads' },
       { label: 'Payment Method', icon: CreditCard, path: '/portal/billing', brokerBilling: true },
-      { label: 'PD Command Tower', icon: Map, path: '/portal/pd-command', advancedOnly: true },
-      { label: 'Route Builder', icon: Route, path: '/portal/route-builder', advancedOnly: true },
-      { label: 'Route Dashboard', icon: Route, path: '/portal/route-dashboard', advancedOnly: true },
+      { label: 'Fleet Command', icon: Map, path: '/portal/pd-command' },
+      { label: 'Route Builder', icon: Route, path: '/portal/route-builder' },
+      { label: 'Route Dashboard', icon: Route, path: '/portal/route-dashboard' },
       { label: 'My Delivery Route', icon: Route, path: '/portal/my-route' },
       { label: 'Navigation', icon: Navigation, path: '/portal/navigation', advancedOnly: true },
       { label: 'Fleet Map', icon: Map, path: '/portal/fleet-map', advancedOnly: true },
@@ -130,7 +130,6 @@ const NAV_GROUPS = [
     icon: Building2,
     items: [
       { label: 'Customers & Team', icon: Building2, path: '/portal/customers' },
-      { label: 'Company Emails', icon: Mail, path: '/portal/domain-emails', sltOnly: true },
       { label: 'Data Backup', icon: Database, path: '/portal/data-backup', sltOnly: true },
       { label: 'Messages', icon: MessageCircle, path: '/portal/messages' },
       { label: 'Site Commander AI', icon: Bot, path: '/portal/assistant' },
@@ -331,9 +330,12 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
         <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
           {NAV_GROUPS.map(group => {
             const modules = user?.sidebar_modules;
-            const activeModuleFilter = isViewingAsCustomer
-              ? viewCustomerModules
-              : (modules && modules.length > 0 ? modules : null);
+            // Owner always sees every nav group (master full access).
+            const activeModuleFilter = user?.role === 'owner'
+              ? null
+              : (isViewingAsCustomer
+                ? viewCustomerModules
+                : (modules && modules.length > 0 ? modules : null));
 
             if (activeModuleFilter && !group.alwaysShow && !activeModuleFilter.includes(group.label)) return null;
 

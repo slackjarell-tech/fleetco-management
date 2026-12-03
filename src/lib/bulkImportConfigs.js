@@ -455,7 +455,7 @@ export const BULK_IMPORT_BY_ROUTE = {
       email: 'driver.new@fleetco.com',
       full_name: 'Alex Johnson',
       phone: '555-987-6543',
-      password: 'changeme123',
+      password: '',
       status: 'active',
     }],
     mapRow: (row) => ({
@@ -463,7 +463,7 @@ export const BULK_IMPORT_BY_ROUTE = {
       full_name: str(row.full_name),
       employee_number: str(row.employee_number),
       phone: str(row.phone),
-      password: str(row.password) || 'changeme123',
+      password: str(row.password),
       role: 'driver',
       status: str(row.status) || 'active',
     }),
@@ -533,26 +533,6 @@ export const BULK_IMPORT_BY_ROUTE = {
       read: false,
     }),
     preview: (row) => row.subject,
-  },
-  '/portal/domain-emails': {
-    entity: 'DomainEmail',
-    label: 'Domain Emails',
-    headers: ['email', 'display_name', 'role', 'status'],
-    required: ['email'],
-    columnHint: 'email, display_name, role, status',
-    exampleRows: [{
-      email: 'dispatch@fleetcomanagement.org',
-      display_name: 'Dispatch',
-      role: 'fleet_coordinator',
-      status: 'active',
-    }],
-    mapRow: (row) => ({
-      email: str(row.email),
-      display_name: str(row.display_name),
-      role: str(row.role),
-      status: str(row.status) || 'active',
-    }),
-    preview: (row) => row.email,
   },
 };
 
