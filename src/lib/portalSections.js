@@ -52,6 +52,7 @@ export const PATH_TO_SECTION = {
   '/portal/messages': 'Other',
   '/portal/assistant': 'Other',
   '/portal/manual': 'Help',
+  '/portal/tutorial': 'Help',
   '/portal/slt-marketing': 'Other',
   '/portal/slt-billing': 'Finance',
 };

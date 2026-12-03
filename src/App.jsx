@@ -56,6 +56,7 @@ import VehicleTCO from './pages/VehicleTCO';
 import DevFeedbackDashboard from './pages/DevFeedbackDashboard';
 import CustomerInsights from './pages/CustomerInsights';
 import CustomerManual from './pages/CustomerManual';
+import CustomerTutorial from './pages/CustomerTutorial';
 import ChangePassword from './pages/ChangePassword';
 import SetPassword from './pages/SetPassword';
 import ForgotPassword from './pages/ForgotPassword';
@@ -205,9 +206,11 @@ const AuthenticatedApp = () => {
           <Route path="driver-scans" element={<DriverScans />} />
           <Route path="driver-media" element={<DriverMedia />} />
           <Route path="manual" element={<CustomerManual />} />
+          <Route path="tutorial" element={<CustomerTutorial />} />
         </Route>
       </Route>
       {/* Public GJ Rentals site — fleet marketing routes redirect home */}
+      <Route path="/tutorial" element={<Navigate to="/portal/tutorial" replace />} />
       <Route path="/about" element={<About />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/privacy" element={<Privacy />} />
