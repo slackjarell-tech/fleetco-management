@@ -161,6 +161,18 @@ export async function invokeFunction(name, body, user, ctx = null) {
       const { geocodeDeliveryRoute } = await import('./deliveryRouting.js');
       return geocodeDeliveryRoute(body, user);
     }
+    case 'createZipTerritory': {
+      const { createZipTerritory } = await import('./zipTerritories.js');
+      return createZipTerritory(body, user);
+    }
+    case 'updateZipTerritory': {
+      const { updateZipTerritory } = await import('./zipTerritories.js');
+      return updateZipTerritory(body, user);
+    }
+    case 'resolveZipTerritory': {
+      const { resolveZipTerritoryShape } = await import('./zipTerritories.js');
+      return resolveZipTerritoryShape(body?.zip_codes || body?.zips || body?.zip_text);
+    }
     case 'importDeliveryManifest': {
       const { importDeliveryManifest } = await import('./deliveryRouting.js');
       return importDeliveryManifest(body, user);
