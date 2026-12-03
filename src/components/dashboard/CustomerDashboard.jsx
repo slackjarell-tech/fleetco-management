@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { FileText, Truck, AlertCircle, CheckCircle } from 'lucide-react';
 import GettingStartedChecklist from '@/components/dashboard/GettingStartedChecklist';
 import { welcomeFirstName } from '@/lib/displayName';
+import { api } from '@/api/apiClient';
+import { buildCustomerCostSnapshot } from '@/lib/fleetCostMetrics';
 
 export default function CustomerDashboard({ user, data }) {
   const customerId = user?.customer_id;
   const { invoices, vehicles, loads } = data;
+  const [costKpis, setCostKpis] = useState(null);
 
   const myInvoices = invoices.filter(i => i.customer_id === customerId);
   const myVehicles = vehicles.filter(v => v.customer_id === customerId || v.assigned_customer_id === customerId);
@@ -15,11 +18,35 @@ export default function CustomerDashboard({ user, data }) {
   const totalOwed = unpaid.reduce((s, i) => s + (i.total || 0), 0);
   const totalPaid = paid.reduce((s, i) => s + (i.total || 0), 0);
 
+  useEffect(() => {
+    if (!customerId) return;
+    Promise.all([
+      api.entities.FuelLog.list('-date', 500).catch(() => []),
+      api.entities.WorkOrder.list('-opened_date', 500).catch(() => []),
+    ]).then(([fuel, workOrders]) => {
+      const snap = buildCustomerCostSnapshot({
+        customerId,
+        vehicles: myVehicles,
+        loads: myLoads,
+        fuelLogs: fuel,
+        workOrders,
+      });
+      setCostKpis(snap.kpis);
+    }).catch(() => {});
+  }, [customerId, myVehicles.length, myLoads.length]);
+
   return (
     <div className="p-4 sm:p-6 space-y-6 bg-slate-900 min-h-screen">
       <div>
         <h1 className="text-2xl font-black text-white">Welcome, {welcomeFirstName(user?.full_name)}</h1>
-        <p className="text-slate-400 text-sm">Customer Portal</p>
+        <p className="text-slate-400 text-sm">
+          Customer Portal
+          {costKpis?.trueCostPerMile != null && (
+            <span className="ml-2 text-slate-500">
+              · Fleet CPM ${costKpis.trueCostPerMile.toFixed(2)}/mi · Margin {costKpis.profitMarginPct != null ? `${costKpis.profitMarginPct.toFixed(1)}%` : '—'}
+            </span>
+          )}
+        </p>
       </div>
 
       <GettingStartedChecklist user={user} />

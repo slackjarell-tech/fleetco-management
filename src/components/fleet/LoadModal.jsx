@@ -44,6 +44,10 @@ export default function LoadModal({ load, vehicles, users, customers = [], curre
     delivery_date: load?.delivery_date || '',
     rate: load?.rate || '',
     miles: load?.miles || '',
+    deadhead_miles: load?.deadhead_miles ?? load?.empty_miles ?? '',
+    fuel_surcharge: load?.fuel_surcharge ?? load?.fsc ?? '',
+    accessorial_total: load?.accessorial_total || '',
+    detention_pay: load?.detention_pay || '',
     weight: load?.weight || '',
     commodity: load?.commodity || '',
     required_equipment_type: load?.required_equipment_type || '',
@@ -98,6 +102,10 @@ export default function LoadModal({ load, vehicles, users, customers = [], curre
       destination,
       rate: form.rate ? Number(form.rate) : null,
       miles: form.miles ? Number(form.miles) : null,
+      deadhead_miles: form.deadhead_miles !== '' && form.deadhead_miles != null ? Number(form.deadhead_miles) : 0,
+      fuel_surcharge: form.fuel_surcharge !== '' && form.fuel_surcharge != null ? Number(form.fuel_surcharge) : 0,
+      accessorial_total: form.accessorial_total !== '' && form.accessorial_total != null ? Number(form.accessorial_total) : 0,
+      detention_pay: form.detention_pay !== '' && form.detention_pay != null ? Number(form.detention_pay) : 0,
       assigned_driver_id: showDispatch ? form.assigned_driver_id || null : load?.assigned_driver_id || null,
       assigned_vehicle_id: showDispatch ? form.assigned_vehicle_id || null : load?.assigned_vehicle_id || null,
       customer_id: form.customer_id || currentUser?.customer_id || null,
@@ -232,8 +240,24 @@ export default function LoadModal({ load, vehicles, users, customers = [], curre
               </div>
             )}
             <div>
-              <Label>Miles</Label>
+              <Label>Loaded Miles</Label>
               <Input type="number" value={form.miles} onChange={(e) => set('miles', e.target.value)} className="mt-1" />
+            </div>
+            <div>
+              <Label>Deadhead Miles</Label>
+              <Input type="number" value={form.deadhead_miles} onChange={(e) => set('deadhead_miles', e.target.value)} className="mt-1" placeholder="Empty miles" />
+            </div>
+            <div>
+              <Label>Fuel Surcharge ($)</Label>
+              <Input type="number" value={form.fuel_surcharge} onChange={(e) => set('fuel_surcharge', e.target.value)} className="mt-1" placeholder="0.00" />
+            </div>
+            <div>
+              <Label>Accessorials ($)</Label>
+              <Input type="number" value={form.accessorial_total} onChange={(e) => set('accessorial_total', e.target.value)} className="mt-1" placeholder="Lumper, etc." />
+            </div>
+            <div>
+              <Label>Detention ($)</Label>
+              <Input type="number" value={form.detention_pay} onChange={(e) => set('detention_pay', e.target.value)} className="mt-1" placeholder="0.00" />
             </div>
             <div>
               <Label>Weight</Label>

@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { api } from '@/api/apiClient';
 import { TrendingUp, TrendingDown, DollarSign, Truck, Container, BarChart2, AlertCircle } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { buildUnitCostRow, buildFleetCostKpis } from '@/lib/fleetCostMetrics';
 
 function calcDepreciatedValue(vehicle) {
   if (!vehicle.purchase_price) return null;
@@ -23,6 +24,8 @@ function calcDepreciatedValue(vehicle) {
 }
 
 const fmt = (n) => `$${Math.round(n || 0).toLocaleString()}`;
+const fmtPct = (n) => (n == null || Number.isNaN(n) ? '—' : `${n.toFixed(1)}%`);
+const fmtMi = (n) => (n == null || Number.isNaN(n) ? '—' : `$${n.toFixed(2)}/mi`);
 
 function SummaryCard({ label, value, sub, icon: Icon, color }) {
   return (
@@ -42,6 +45,7 @@ export default function FleetPnL() {
   const [loads, setLoads] = useState([]);
   const [workOrders, setWorkOrders] = useState([]);
   const [fuelLogs, setFuelLogs] = useState([]);
+  const [payrollRecords, setPayrollRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState('profit');
   const [filterType, setFilterType] = useState('all');
@@ -52,47 +56,40 @@ export default function FleetPnL() {
       api.entities.Load.list('-pickup_date', 1000),
       api.entities.WorkOrder.list('-opened_date', 500),
       api.entities.FuelLog.list('-date', 500),
-    ]).then(([vs, ls, wos, fuel]) => {
+      api.entities.PayrollRecord.list('-created_date', 500).catch(() => []),
+    ]).then(([vs, ls, wos, fuel, payroll]) => {
       setVehicles(vs);
       setLoads(ls);
       setWorkOrders(wos);
       setFuelLogs(fuel);
+      setPayrollRecords(Array.isArray(payroll) ? payroll : []);
       setLoading(false);
-    });
+    }).catch(() => setLoading(false));
   }, []);
 
   const rows = useMemo(() => {
-    return vehicles.map(v => {
-      const vLoads = loads.filter(l => l.assigned_vehicle_id === v.id && l.status === 'delivered');
-      const vWOs = workOrders.filter(w => w.vehicle_id === v.id && w.status === 'completed');
-      const vFuel = fuelLogs.filter(f => f.vehicle_id === v.id);
-
-      const revenue = vLoads.reduce((s, l) => s + (l.rate || 0), 0);
-      const repairCost = vWOs.reduce((s, w) => s + (w.total_cost || 0), 0);
-      const fuelCost = vFuel.reduce((s, f) => s + (f.total_cost || 0), 0);
-      const totalCost = repairCost + fuelCost;
-      const profit = revenue - totalCost;
-      const miles = vLoads.reduce((s, l) => s + (l.miles || 0), 0);
-      const depreciatedValue = calcDepreciatedValue(v);
-
+    return vehicles.map((v) => {
+      const metrics = buildUnitCostRow({
+        vehicle: v,
+        loads: loads.filter((l) => l.assigned_vehicle_id === v.id),
+        fuelLogs: fuelLogs.filter((f) => f.vehicle_id === v.id),
+        workOrders: workOrders.filter((w) => w.vehicle_id === v.id),
+        payrollRecords: payrollRecords.filter(
+          (p) => p.vehicle_id === v.id || (!p.vehicle_id && p.driver_id),
+        ),
+      });
       return {
         ...v,
-        revenue,
-        repairCost,
-        fuelCost,
-        totalCost,
-        profit,
-        miles,
-        depreciatedValue,
-        loadCount: vLoads.length,
-        rpm: miles > 0 ? revenue / miles : 0,
-        cpm: miles > 0 ? totalCost / miles : 0,
+        ...metrics,
+        depreciatedValue: calcDepreciatedValue(v),
+        rpm: metrics.rpmAllMiles || 0,
+        cpm: metrics.cpm || 0,
       };
     });
-  }, [vehicles, loads, workOrders, fuelLogs]);
+  }, [vehicles, loads, workOrders, fuelLogs, payrollRecords]);
 
   const filtered = useMemo(() => {
-    let r = filterType === 'all' ? rows : rows.filter(v => v.unit_type === filterType || (!v.unit_type && filterType === 'truck'));
+    let r = filterType === 'all' ? rows : rows.filter((v) => v.unit_type === filterType || (!v.unit_type && filterType === 'truck'));
     return [...r].sort((a, b) => {
       if (sortBy === 'profit') return b.profit - a.profit;
       if (sortBy === 'revenue') return b.revenue - a.revenue;
@@ -102,22 +99,26 @@ export default function FleetPnL() {
     });
   }, [rows, sortBy, filterType]);
 
+  const kpis = useMemo(
+    () => buildFleetCostKpis(rows, { activeTrucks: rows.filter((r) => r.status === 'active').length || rows.length }),
+    [rows],
+  );
+
   const totals = useMemo(() => ({
-    revenue: rows.reduce((s, r) => s + r.revenue, 0),
-    cost: rows.reduce((s, r) => s + r.totalCost, 0),
-    profit: rows.reduce((s, r) => s + r.profit, 0),
+    revenue: kpis.grossRevenue,
+    cost: kpis.totalCost,
+    profit: kpis.netProfit,
     fleetValue: rows.reduce((s, r) => s + (r.depreciatedValue || 0), 0),
-  }), [rows]);
+  }), [kpis, rows]);
 
   const chartData = useMemo(() =>
-    filtered.slice(0, 15).map(v => ({
+    filtered.slice(0, 15).map((v) => ({
       name: `#${v.unit_number}`,
       Revenue: Math.round(v.revenue),
       Costs: Math.round(v.totalCost),
       Profit: Math.round(v.profit),
     })),
-    [filtered]
-  );
+  [filtered]);
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
@@ -127,28 +128,51 @@ export default function FleetPnL() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-black text-slate-900">Fleet P&L Dashboard</h1>
-        <p className="text-slate-500 text-sm">Revenue vs. costs with current depreciated asset value — per unit</p>
+        <p className="text-slate-500 text-sm">
+          Fixed + variable + labor costs vs gross revenue (linehaul + FSC + accessorials) — per unit
+        </p>
       </div>
 
-      {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryCard label="Total Revenue" value={fmt(totals.revenue)} sub="from delivered loads" icon={TrendingUp} color="text-green-600" />
-        <SummaryCard label="Total Costs" value={fmt(totals.cost)} sub="fuel + repairs" icon={TrendingDown} color="text-red-500" />
-        <SummaryCard label="Net Profit" value={fmt(totals.profit)} sub="revenue minus costs" icon={DollarSign} color={totals.profit >= 0 ? 'text-green-600' : 'text-red-500'} />
-        <SummaryCard label="Fleet Book Value" value={fmt(totals.fleetValue)} sub="depreciated asset value" icon={BarChart2} color="text-amber-600" />
+        <SummaryCard
+          label="Total Revenue"
+          value={fmt(totals.revenue)}
+          sub={`OR ${fmtPct(kpis.operatingRatioPct)} · fuel ${fmtPct(kpis.fuelPctOfRevenuePct)} of rev`}
+          icon={TrendingUp}
+          color="text-green-600"
+        />
+        <SummaryCard
+          label="Total Costs"
+          value={fmt(totals.cost)}
+          sub={`Fuel ${fmt(kpis.fuelCost)} · Repair ${fmt(kpis.repairCost)} · Labor ${fmt(kpis.laborCost)}`}
+          icon={TrendingDown}
+          color="text-red-500"
+        />
+        <SummaryCard
+          label="Net Profit"
+          value={fmt(totals.profit)}
+          sub={`Margin ${fmtPct(kpis.profitMarginPct)} · CPM ${fmtMi(kpis.trueCostPerMile)}`}
+          icon={DollarSign}
+          color={totals.profit >= 0 ? 'text-green-600' : 'text-red-500'}
+        />
+        <SummaryCard
+          label="Fleet Book Value"
+          value={fmt(totals.fleetValue)}
+          sub={`Deadhead ${fmtPct(kpis.deadheadRatioPct)} · BE ${fmtMi(kpis.breakEvenLoadedRpm)}`}
+          icon={BarChart2}
+          color="text-amber-600"
+        />
       </div>
 
-      {/* Chart */}
       {chartData.length > 0 && (
         <div className="bg-white rounded-xl border border-slate-200 p-5">
           <div className="text-sm font-bold text-slate-700 mb-4">Revenue vs. Costs by Unit (top {chartData.length})</div>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={chartData} barGap={2}>
               <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `$${(v / 1000).toFixed(0)}k`} />
+              <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
               <Tooltip formatter={(v) => `$${v.toLocaleString()}`} />
               <Legend />
               <Bar dataKey="Revenue" fill="#22c55e" radius={[4, 4, 0, 0]} />
@@ -159,10 +183,9 @@ export default function FleetPnL() {
         </div>
       )}
 
-      {/* Filters & Sort */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="flex gap-1 bg-slate-100 p-1 rounded-lg text-sm">
-          {['all', 'truck', 'trailer'].map(t => (
+          {['all', 'truck', 'trailer'].map((t) => (
             <button key={t} onClick={() => setFilterType(t)}
               className={`px-3 py-1.5 rounded-md font-semibold capitalize transition-colors ${filterType === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
               {t === 'all' ? 'All Units' : t === 'truck' ? '🚛 Trucks' : '📦 Trailers'}
@@ -171,7 +194,7 @@ export default function FleetPnL() {
         </div>
         <div className="flex items-center gap-2 text-sm ml-auto">
           <span className="text-slate-400 font-medium">Sort by:</span>
-          <select value={sortBy} onChange={e => setSortBy(e.target.value)}
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}
             className="border border-slate-200 rounded-lg px-3 py-1.5 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-amber-400">
             <option value="profit">Net Profit</option>
             <option value="revenue">Revenue</option>
@@ -181,7 +204,6 @@ export default function FleetPnL() {
         </div>
       </div>
 
-      {/* Table */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -223,9 +245,17 @@ export default function FleetPnL() {
                       <span className={`font-black text-base ${isProfit ? 'text-green-600' : 'text-red-500'}`}>
                         {v.revenue > 0 || v.totalCost > 0 ? fmt(v.profit) : '—'}
                       </span>
+                      {v.marginPct != null && (
+                        <div className="text-[10px] text-slate-400">{fmtPct(v.marginPct)} · OR {fmtPct(v.operatingRatio != null ? v.operatingRatio * 100 : null)}</div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right text-slate-500 text-xs">
-                      {v.miles > 0 && v.revenue > 0 ? `$${v.rpm.toFixed(2)}` : '—'}
+                      {v.milesTotal > 0 && v.revenue > 0 ? (
+                        <>
+                          <div>${Number(v.rpm).toFixed(2)}</div>
+                          <div className="text-[10px] text-slate-400">CPM {fmtMi(v.cpm)} · DH {fmtPct(v.deadheadPct)}</div>
+                        </>
+                      ) : '—'}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {v.depreciatedValue
@@ -244,7 +274,6 @@ export default function FleetPnL() {
                 </tr>
               )}
             </tbody>
-            {/* Totals row */}
             {filtered.length > 1 && (
               <tfoot>
                 <tr className="bg-slate-900 text-white border-t-2 border-slate-700">
@@ -260,7 +289,9 @@ export default function FleetPnL() {
                       return <span className={`font-black text-base ${p >= 0 ? 'text-green-400' : 'text-red-400'}`}>{fmt(p)}</span>;
                     })()}
                   </td>
-                  <td className="px-4 py-3 text-right text-slate-400">—</td>
+                  <td className="px-4 py-3 text-right text-slate-400 text-xs">
+                    BE {fmtMi(kpis.breakEvenLoadedRpm)}
+                  </td>
                   <td className="px-4 py-3 text-right font-bold text-amber-400">{fmt(filtered.reduce((s, v) => s + (v.depreciatedValue || 0), 0))}</td>
                 </tr>
               </tfoot>

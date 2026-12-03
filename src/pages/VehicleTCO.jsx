@@ -2,6 +2,12 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { api } from '@/api/apiClient';
 import { DollarSign, Truck, TrendingDown, Wrench, Fuel, ChevronDown, ChevronUp, Search, BarChart2, Gauge, Info } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import {
+  buildUnitCostRow,
+  loadGrossRevenue,
+  loadDeadheadMiles,
+  loadLoadedMiles,
+} from '@/lib/fleetCostMetrics';
 
 const USEFUL_LIFE_YEARS = { truck: 10, trailer: 15 };
 
@@ -101,25 +107,42 @@ export default function VehicleTCO() {
       const vWork = workOrders.filter(w => w.vehicle_id === v.id);
       const vLoads = loads.filter(l => l.assigned_vehicle_id === v.id);
 
-      const totalFuelCost = vFuel.reduce((s, f) => s + (f.total_cost || 0), 0);
-      const totalRepairCost = vWork.reduce((s, w) => s + (w.total_cost || 0), 0);
-      const deliveredLoads = vLoads.filter(l => l.status === 'delivered');
-      const totalRevenue = deliveredLoads.reduce((s, l) => s + (l.rate || 0), 0);
-      const { miles: totalMiles, source: mileSource } = calcVehicleMiles(v, vFuel, vLoads);
+      const unit = buildUnitCostRow({
+        vehicle: v,
+        loads: vLoads,
+        fuelLogs: vFuel,
+        workOrders: vWork,
+      });
+      const totalFuelCost = unit.fuelCost;
+      const totalRepairCost = unit.repairCost;
+      const deliveredLoads = vLoads.filter((l) => l.status === 'delivered');
+      const totalRevenue = deliveredLoads.reduce((s, l) => s + loadGrossRevenue(l), 0);
+      const { miles: odoMiles, source: mileSource } = calcVehicleMiles(v, vFuel, vLoads);
+      const totalMiles = unit.milesTotal > 0 ? unit.milesTotal : odoMiles;
       const dep = calcDepreciation(v);
       const depCost = dep?.accumulated || 0;
-      const tco = totalFuelCost + totalRepairCost + depCost;
+      const tco = totalFuelCost + totalRepairCost + depCost + unit.laborCost + unit.fixedCosts;
       const cpm = calcCostPerMile(
         { total: tco, fuel: totalFuelCost, repair: totalRepairCost, depreciation: depCost },
         totalMiles,
       );
       const repairRatio = v.purchase_price > 0 ? (totalRepairCost / v.purchase_price) * 100 : null;
+      const deadheadMiles = deliveredLoads.reduce((s, l) => s + loadDeadheadMiles(l), 0);
+      const loadedMiles = deliveredLoads.reduce((s, l) => s + loadLoadedMiles(l), 0);
 
       return {
         vehicle: v, totalFuelCost, totalRepairCost, totalMiles, totalRevenue, mileSource,
         depCost, tco, cpm, repairRatio, dep,
         netPnL: totalRevenue - tco,
         fuelLogs: vFuel.length, workOrderCount: vWork.length,
+        operatingRatio: unit.operatingRatio,
+        marginPct: unit.marginPct,
+        deadheadPct: unit.deadheadPct,
+        breakEvenLoadedRpm: unit.breakEvenLoadedRpm,
+        mpg: unit.mpg,
+        deadheadMiles,
+        loadedMiles,
+        laborCost: unit.laborCost,
       };
     }).filter(d => d.tco > 0 || d.vehicle.purchase_price > 0)
       .sort((a, b) =>
@@ -372,6 +395,22 @@ export default function VehicleTCO() {
                         <div className="font-black text-emerald-600">{fmtPerMile(d.totalRevenue / d.totalMiles)}</div>
                       </div>
                     )}
+                    <div>
+                      <div className="text-xs text-slate-400">Operating Ratio</div>
+                      <div className="font-black text-slate-700">{d.operatingRatio != null ? `${(d.operatingRatio * 100).toFixed(1)}%` : '—'}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-400">Deadhead %</div>
+                      <div className="font-black text-slate-700">{d.deadheadPct != null ? `${d.deadheadPct.toFixed(1)}%` : '—'}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-400">Break-Even Loaded $/mi</div>
+                      <div className="font-black text-orange-700">{d.breakEvenLoadedRpm != null ? fmtPerMile(d.breakEvenLoadedRpm) : '—'}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-400">Actual MPG</div>
+                      <div className="font-black text-blue-700">{d.mpg != null ? d.mpg.toFixed(2) : '—'}</div>
+                    </div>
                   </div>
                   {repairWarning && (
                     <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 font-semibold">
