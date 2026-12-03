@@ -15,7 +15,7 @@ export const BRAND = {
   website: 'demo.gjrentials.com',
   url: '/',
   location: 'Dallas–Fort Worth, TX',
-  tagline: 'Homes cared for. Lives uninterrupted.',
+  tagline: 'Neighborhood homes, looked after.',
   ownersLine: 'GJ Rentals',
   pricing: [
     { name: 'Residents', price: 'Included', fleetSize: 'Your lease', detail: 'Maintenance requests, messages, and documents' },

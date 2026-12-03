@@ -2,22 +2,25 @@ import React from 'react';
 import { BRAND } from '@/lib/brand';
 
 /**
- * GJ Rentals wordmark for the public site.
+ * GJ Rentals wordmark.
  * @param {'full'|'icon'} variant
  * @param {number} size
- * @param {'light'|'dark'} tone — light = on pale backgrounds
+ * @param {'light'|'dark'|'onDark'} tone — onDark = pale mark for photo heroes
  */
 export default function FleetcoLogo({ className = '', size = 40, variant = 'full', tone = 'dark' }) {
   const alt = BRAND.shortName || 'GJ Rentals';
-  const markSize = Math.max(28, Math.round(size * 0.92));
-  const markBg = tone === 'light' ? 'bg-[var(--gj-ink)] text-[#f7f8fa]' : 'bg-[var(--gj-brass)] text-[var(--gj-ink)]';
-  const wordColor = tone === 'light' ? 'text-[var(--gj-ink)]' : 'text-[#f7f8fa]';
+  const markSize = Math.max(28, Math.round(size * 0.9));
+  const onDark = tone === 'onDark' || tone === 'dark';
+  const markBg = onDark
+    ? 'bg-[var(--gj-glow)] text-[var(--gj-ink)]'
+    : 'bg-[var(--gj-ink)] text-[var(--gj-mist)]';
+  const wordColor = onDark ? 'text-white' : 'text-[var(--gj-ink)]';
 
   if (variant === 'icon') {
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-sm font-display font-extrabold tracking-tight flex-shrink-0 ${markBg} ${className}`}
-        style={{ height: markSize, width: markSize, fontSize: markSize * 0.34 }}
+        className={`inline-flex items-center justify-center rounded-full font-display font-bold tracking-tight flex-shrink-0 ${markBg} ${className}`}
+        style={{ height: markSize, width: markSize, fontSize: markSize * 0.32 }}
         aria-label={alt}
         title={alt}
       >
@@ -34,14 +37,14 @@ export default function FleetcoLogo({ className = '', size = 40, variant = 'full
       title={alt}
     >
       <span
-        className={`inline-flex items-center justify-center rounded-sm font-display font-extrabold tracking-tight ${markBg}`}
-        style={{ height: markSize, width: markSize, fontSize: markSize * 0.34 }}
+        className={`inline-flex items-center justify-center rounded-full font-display font-bold tracking-tight ${markBg}`}
+        style={{ height: markSize, width: markSize, fontSize: markSize * 0.32 }}
       >
         GJ
       </span>
       <span
-        className={`font-display font-bold tracking-tight leading-none ${wordColor}`}
-        style={{ fontSize: Math.max(15, size * 0.42) }}
+        className={`font-display font-semibold tracking-tight leading-none ${wordColor}`}
+        style={{ fontSize: Math.max(16, size * 0.46) }}
       >
         Rentals
       </span>

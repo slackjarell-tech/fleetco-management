@@ -11,105 +11,115 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[var(--gj-mist)] font-body text-[var(--gj-ink)] overflow-x-hidden">
       <PageMeta
-        title="Homes & property care"
-        description="GJ Rentals — residential property management with a calm resident portal for maintenance and messages."
+        title="Neighborhood homes, looked after"
+        description="GJ Rentals — residential property management with leasing help, care, and a simple resident portal."
       />
       <NavBar />
       <HeroSection />
 
-      <section id="living" className="relative">
-        <div className="grid lg:grid-cols-2 min-h-[32rem]">
-          <motion.div
-            className="min-h-[18rem] lg:min-h-full bg-cover bg-center"
-            initial={{ opacity: 0.6, scale: 1.04 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true, amount: 0.35 }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            style={{ backgroundImage: `url("${HOME_IMAGES.living}")` }}
-          />
-          <div className="flex flex-col justify-center px-6 sm:px-10 lg:px-16 py-16 bg-[var(--gj-paper,#f7f8fa)]">
+      <section id="neighborhood" className="relative py-24 sm:py-28 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-center">
+          <div>
+            <motion.p
+              className="text-[var(--gj-brass)] text-sm font-semibold tracking-[0.16em] uppercase mb-4"
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+            >
+              The neighborhood
+            </motion.p>
             <motion.h2
-              className="font-display text-3xl sm:text-4xl font-bold tracking-tight mb-4"
+              className="font-display text-4xl sm:text-5xl font-bold tracking-tight leading-[1.12] mb-6"
               initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5 }}
             >
-              Living here
+              Places people are proud to call home
             </motion.h2>
-            <p className="text-[var(--gj-ink)]/65 text-lg leading-relaxed max-w-md mb-8">
-              Thoughtful units, responsive service, and a portal that makes day-to-day living simpler — rent questions, documents, and updates in one place.
+            <p className="text-[var(--gj-ink)]/65 text-lg leading-relaxed max-w-xl mb-8">
+              We manage residential buildings with an eye for calm living — clean common spaces, fair leasing, and a team that knows your address.
             </p>
             <Link
               to="/contact"
-              className="inline-flex w-fit font-display font-semibold text-[var(--gj-sage)] hover:text-[var(--gj-ink)] underline-offset-4 hover:underline transition-colors"
+              className="inline-flex items-center gap-2 font-semibold text-[var(--gj-ink)] border-b-2 border-[var(--gj-glow)] pb-0.5 hover:text-[var(--gj-brass)] transition-colors"
             >
               Ask about availability
+            </Link>
+          </div>
+          <motion.div
+            className="relative aspect-[4/5] sm:aspect-[5/6] rounded-[2rem] overflow-hidden shadow-[0_24px_60px_-28px_rgba(21,37,31,0.45)]"
+            initial={{ opacity: 0, x: 24 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div
+              className="absolute inset-0 bg-cover bg-center"
+              style={{ backgroundImage: `url("${HOME_IMAGES.neighborhood}")` }}
+            />
+          </motion.div>
+        </div>
+      </section>
+
+      <section id="portal" className="relative min-h-[70vh] flex items-center overflow-hidden">
+        <motion.div
+          className="absolute inset-0 bg-cover bg-center"
+          initial={{ scale: 1.06 }}
+          whileInView={{ scale: 1 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+          style={{ backgroundImage: `url("${HOME_IMAGES.portal}")` }}
+        />
+        <div className="absolute inset-0 bg-[var(--gj-ink)]/78" />
+        <div className="relative z-10 w-full max-w-2xl mx-auto px-5 sm:px-8 py-24 text-center text-white">
+          <motion.h2
+            className="font-display text-4xl sm:text-5xl font-bold tracking-tight mb-5 drop-shadow-sm"
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+          >
+            Your home, one login away
+          </motion.h2>
+          <p className="text-white/90 text-lg leading-relaxed mb-10 max-w-md mx-auto">
+            Residents request maintenance and message the property team. Staff keep units and work orders moving.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link
+              to="/driver/login"
+              className="inline-flex justify-center bg-[var(--gj-glow)] hover:bg-white text-[var(--gj-ink)] font-semibold px-7 py-3.5 rounded-full transition-colors"
+            >
+              Resident portal
+            </Link>
+            <Link
+              to="/login"
+              className="inline-flex justify-center border-2 border-white/70 hover:border-white hover:bg-white/10 text-white font-semibold px-7 py-3.5 rounded-full transition-colors"
+            >
+              Staff portal
             </Link>
           </div>
         </div>
       </section>
 
-      <section id="care" className="relative">
-        <div className="grid lg:grid-cols-2 min-h-[32rem]">
-          <div className="order-2 lg:order-1 flex flex-col justify-center px-6 sm:px-10 lg:px-16 py-16 bg-[var(--gj-ink)] text-[#f7f8fa]">
-            <motion.h2
-              className="font-display text-3xl sm:text-4xl font-bold tracking-tight mb-4"
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5 }}
-            >
-              Care &amp; maintenance
-            </motion.h2>
-            <p className="text-[#f7f8fa]/72 text-lg leading-relaxed max-w-md mb-8">
-              Report an issue, follow the ticket, and hear back from the team that looks after your building — without phone-tag loops.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Link
-                to="/driver/login"
-                className="inline-flex justify-center bg-[var(--gj-brass)] hover:bg-[var(--gj-brass-deep)] text-[var(--gj-ink)] font-display font-semibold px-6 py-3 rounded-sm transition-colors"
-              >
-                Open resident portal
-              </Link>
-              <Link
-                to="/login"
-                className="inline-flex justify-center border border-[#f7f8fa]/35 hover:border-[#f7f8fa] text-[#f7f8fa] font-display font-semibold px-6 py-3 rounded-sm transition-colors"
-              >
-                Staff sign in
-              </Link>
-            </div>
-          </div>
-          <motion.div
-            className="order-1 lg:order-2 min-h-[18rem] lg:min-h-full bg-cover bg-center"
-            initial={{ opacity: 0.6, scale: 1.04 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true, amount: 0.35 }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            style={{ backgroundImage: `url("${HOME_IMAGES.care}")` }}
-          />
-        </div>
-      </section>
-
-      <section className="py-20 sm:py-24 px-4 sm:px-6 lg:px-8 border-t border-[var(--gj-ink)]/8 overflow-hidden">
-        <div className="max-w-3xl mx-auto text-center">
+      <section className="py-20 sm:py-24 px-4 sm:px-6 lg:px-8 bg-[var(--gj-paper)]">
+        <div className="max-w-xl mx-auto text-center">
           <motion.h2
             className="font-display text-3xl sm:text-4xl font-bold tracking-tight mb-4"
-            initial={{ opacity: 0, y: 14 }}
+            initial={{ opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
           >
-            Built around the people who live here
+            Meet the company behind the keys
           </motion.h2>
           <p className="text-[var(--gj-ink)]/65 text-lg leading-relaxed mb-8">
-            GJ Rentals is a residential property company for residents, owners, and the on-site team — leasing, work orders, and everyday care.
+            GJ Rentals is a residential property company — homes, residents, and the people who care for them.
           </p>
           <Link
             to="/about"
-            className="inline-flex font-display font-semibold text-[var(--gj-ink)] border-b border-[var(--gj-brass)] pb-0.5 hover:text-[var(--gj-sage)] transition-colors"
+            className="inline-flex font-semibold text-[var(--gj-brass)] hover:text-[var(--gj-ink)] transition-colors"
           >
-            Our story
+            Read our story →
           </Link>
         </div>
       </section>

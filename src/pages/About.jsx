@@ -58,7 +58,7 @@ export default function About() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.08 }}
           >
-            A property company for people who live here
+            Neighborhood homes, looked after
           </motion.h1>
           <p className="text-lg text-[var(--gj-ink)]/70 leading-relaxed max-w-2xl">
             GJ Rentals manages residential homes and small multifamily buildings so residents and owners can find leasing help,

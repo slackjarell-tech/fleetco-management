@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { BRAND } from '@/lib/brand';
 
 const DEFAULT = {
-  title: 'GJ Rentals — Homes & Property Care',
+  title: 'GJ Rentals — Neighborhood homes, looked after',
   description:
-    'GJ Rentals manages residential homes with leasing help, maintenance care, and a calm resident portal.',
+    'GJ Rentals is a residential property management company — leasing, care, and a simple resident portal.',
   path: '/',
 };
 

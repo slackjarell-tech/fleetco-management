@@ -31,8 +31,8 @@ export default function Login() {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--gj-ink)] via-[var(--gj-ink)]/50 to-[var(--gj-ink)]/10" />
         <div className="absolute bottom-0 left-0 right-0 p-10 text-[#f7f8fa]">
-          <p className="font-display text-3xl font-extrabold tracking-tight mb-2">GJ Rentals</p>
-          <p className="font-body text-[#f7f8fa]/85 max-w-sm leading-relaxed">
+          <p className="font-display text-3xl font-bold tracking-tight mb-2">GJ Rentals</p>
+          <p className="font-body text-white/85 max-w-sm leading-relaxed">
             Staff portal for units, work orders, and resident messages.
           </p>
         </div>
