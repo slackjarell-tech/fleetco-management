@@ -28,6 +28,8 @@ services:
           property: connectionString
       - key: SEED_DEMO_DATA
         value: "false"
+      - key: PURGE_DEMO_OPERATIONAL_DATA
+        value: "true"
       - key: DATA_PATH
         value: /opt/render/project/src/server/data
       # Uploads on the same persistent disk — survives redeploy (increase disk sizeGB for video)

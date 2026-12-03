@@ -18,6 +18,7 @@ import { getStoreStats } from './db.js';
 import { defaultSidebarModulesForRole } from './customerRoles.js';
 import { ensureAllCustomerDriverNumbers } from './driverAccess.js';
 import { ensureAllCustomerNumbers } from './entityNumbers.js';
+import { purgeDemoOperationalData } from './purgeDemoOperationalData.js';
 
 function migrateCustomerRoles() {
   let migrated = 0;
@@ -141,15 +142,19 @@ export function seedDatabase() {
     console.log('Seeded admin user: admin@fleetco.com / admin123');
   }
 
-  // Demo data only in dev, or when SEED_DEMO_DATA=true — never auto-seed production on deploy
-  const allowDemoSeed =
-    process.env.SEED_DEMO_DATA === 'true' ||
-    (process.env.NODE_ENV !== 'production' && process.env.SEED_DEMO_DATA !== 'false');
+  // Demo data only when explicitly enabled — never auto-seed production on deploy
+  const allowDemoSeed = process.env.SEED_DEMO_DATA === 'true';
   if (allowDemoSeed) {
     const result = seedDemoData();
     if (result?.created) console.log('Demo fleet data ready for client presentations');
-  } else if (process.env.NODE_ENV === 'production' && filterEntities('Customer').length === 0) {
-    console.log('[seed] Production startup — skipping demo customers (add real customers in the portal)');
+  } else {
+    console.log('[seed] SEED_DEMO_DATA disabled — no demo customers/fleet seed');
+  }
+
+  // Idempotent purge of seeded demo orgs + ops records; preserves real customers + logins
+  if (process.env.PURGE_DEMO_OPERATIONAL_DATA === 'true') {
+    const result = purgeDemoOperationalData();
+    console.log('[seed] Demo purge complete', result);
   }
 
   // Backfill manager assignment on demo customers (fixes blank Customers tab for fleet managers)

@@ -311,8 +311,16 @@ export async function invokeFunction(name, body, user, ctx = null) {
       }
       return runPortalTabAuditAndEmail(body);
     }
+    case 'purgeDemoOperationalData': {
+      if (!user || !['owner', 'executive'].includes(user.role)) throw new Error('Owner or executive access required');
+      const { purgeDemoOperationalData } = await import('./purgeDemoOperationalData.js');
+      return { success: true, ...(purgeDemoOperationalData() || {}) };
+    }
     case 'seedDemoData': {
       if (!user || !['owner', 'executive'].includes(user.role)) throw new Error('Owner or executive access required');
+      if (process.env.PURGE_DEMO_OPERATIONAL_DATA === 'true' && body?.force !== true) {
+        throw new Error('Demo seeding is disabled while PURGE_DEMO_OPERATIONAL_DATA=true (pass force: true only if intentional)');
+      }
       const { seedDemoData, getDemoSeedSummary, getDemoDriverLogins } = await import('./seedDemo.js');
       const result = seedDemoData(body);
       const created = !!result?.created;
