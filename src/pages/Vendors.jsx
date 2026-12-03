@@ -26,6 +26,7 @@ const TYPE_ICON_COLOR = {
   'Fuel': '#10b981',
   'Body Shop': '#6366f1',
   'DEF/Emissions': '#14b8a6',
+  'Weigh Scale': '#0f172a',
   'Other': '#94a3b8',
 };
 
@@ -59,6 +60,9 @@ export default function Vendors() {
   const [view, setView] = useState('split'); // 'list' | 'map' | 'split'
 
   const loadData = async () => {
+    try {
+      await api.functions.invoke('ensureMapCatalog', {});
+    } catch { /* catalog optional offline */ }
     const v = await api.entities.Vendor.list('-created_date');
     setVendors(v);
     setLoading(false);
@@ -185,10 +189,16 @@ export default function Vendors() {
         {(view === 'map' || view === 'split') && (
           <div className="flex-1 rounded-xl overflow-hidden border border-slate-200 shadow-sm min-w-0">
             {mappable.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center bg-slate-50 text-slate-400">
+              <div className="h-full flex flex-col items-center justify-center bg-slate-50 text-slate-400 px-6 text-center">
                 <MapPin className="w-12 h-12 mb-3 opacity-30" />
-                <p className="text-sm font-medium">No vendors with coordinates yet</p>
-                <p className="text-xs mt-1">Add a vendor and use "Auto-detect coordinates" to pin them on the map</p>
+                <p className="text-sm font-medium">Loading map pins…</p>
+                <p className="text-xs mt-1">Nationwide weigh scales load automatically. Add shops with coordinates for contracts.</p>
+                <Button
+                  className="mt-4 bg-amber-500 text-slate-900 font-bold"
+                  onClick={async () => { setLoading(true); await loadData(); }}
+                >
+                  Reload catalog
+                </Button>
               </div>
             ) : (
               <MapContainer
@@ -205,7 +215,7 @@ export default function Vendors() {
                 {mappable.map(v => (
                   <Marker
                     key={v.id}
-                    position={[v.lat, v.lng]}
+                    position={[Number(v.lat), Number(v.lng)]}
                     icon={colorIcon(TYPE_ICON_COLOR[v.type] || '#94a3b8')}
                     eventHandlers={{ click: () => setSelected(v) }}
                   >
@@ -213,6 +223,11 @@ export default function Vendors() {
                       <div className="min-w-[180px]">
                         <div className="font-bold text-slate-900 text-sm">{v.name}</div>
                         <div className="text-xs text-slate-500 mb-2">{v.type}</div>
+                        {v.type === 'Weigh Scale' && (
+                          <div className="text-xs text-slate-700 mb-1">
+                            Fee ${Number(v.scale_fee || 0).toFixed(2)} · Cap {(v.scale_max_capacity_lbs || 0).toLocaleString()} lbs
+                          </div>
+                        )}
                         {v.poc_name && <div className="text-xs flex items-center gap-1"><User className="w-3 h-3" />{v.poc_name}</div>}
                         {v.phone && <div className="text-xs flex items-center gap-1 mt-0.5"><Phone className="w-3 h-3" /><a href={`tel:${v.phone}`} className="text-blue-600">{v.phone}</a></div>}
                         {(v.city || v.state) && <div className="text-xs flex items-center gap-1 mt-0.5"><MapPin className="w-3 h-3" />{[v.city, v.state].filter(Boolean).join(', ')}</div>}

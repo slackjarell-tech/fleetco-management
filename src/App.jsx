@@ -12,6 +12,7 @@ import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
 import LoadBoard from './pages/LoadBoard';
 import Invoices from './pages/Invoices';
+import CompanyTerritories from './pages/CompanyTerritories';
 import FuelAudits from './pages/FuelAudits';
 import FuelStations from './pages/FuelStations';
 import Fleet from './pages/Fleet';
@@ -182,6 +183,7 @@ const AuthenticatedApp = () => {
           <Route path="hos" element={<HOSReport />} />
           <Route path="diagnostics" element={<Diagnostics />} />
           <Route path="vendors" element={<Vendors />} />
+          <Route path="company-territories" element={<CompanyTerritories />} />
           <Route path="assistant" element={<Assistant />} />
           <Route path="executive" element={<ExecutiveDashboard />} />
           <Route path="load-marketplace" element={<LoadMarketplaceExecutive />} />
@@ -192,6 +194,7 @@ const AuthenticatedApp = () => {
           <Route path="navigation" element={<Navigation />} />
           <Route path="fleetpnl" element={<FleetPnL />} />
           <Route path="pd-command" element={<PDCommandTower />} />
+          <Route path="fleet-command" element={<PDCommandTower />} />
           <Route path="fleet-command" element={<PDCommandTower />} />
           <Route path="my-route" element={<MyDeliveryRoute />} />
           <Route path="payroll" element={<Payroll />} />

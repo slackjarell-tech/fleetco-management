@@ -52,10 +52,11 @@ const NAV_GROUPS = [
     items: [
       { label: 'Load Board', icon: Package, path: '/portal/loads' },
       { label: 'Payment Method', icon: CreditCard, path: '/portal/billing', brokerBilling: true },
-      { label: 'Fleet Command', icon: Map, path: '/portal/pd-command' },
+      { label: 'Fleet Command', icon: Map, path: '/portal/fleet-command' },
       { label: 'Route Builder', icon: Route, path: '/portal/route-builder' },
       { label: 'Route Dashboard', icon: Route, path: '/portal/route-dashboard' },
       { label: 'My Delivery Route', icon: Route, path: '/portal/my-route' },
+      { label: 'Company Territories', icon: MapPin, path: '/portal/company-territories' },
       { label: 'Navigation', icon: Navigation, path: '/portal/navigation', advancedOnly: true },
       { label: 'Fleet Map', icon: Map, path: '/portal/fleet-map', advancedOnly: true },
       { label: 'Yard Management', icon: Warehouse, path: '/portal/yard-management' },

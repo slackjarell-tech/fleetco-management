@@ -30,11 +30,20 @@ export default function FuelPredictionChart() {
   const fetchPredictions = async () => {
     setLoading(true);
     setError(null);
-    const response = await api.functions.invoke("predictFuelPrices", {});
-    if (response.data?.error) {
-      setError(response.data.error);
-    } else {
-      setData(response.data);
+    try {
+      // ensure stations exist on the map, then forecast from those prices
+      await api.functions.invoke("refreshFuelPrices", {}).catch(() => null);
+      const response = await api.functions.invoke("predictFuelPrices", {});
+      const payload = response?.data ?? response;
+      if (payload?.error) {
+        setError(payload.error);
+      } else if (!payload?.predictions?.length) {
+        setError("No prediction data returned");
+      } else {
+        setData(payload);
+      }
+    } catch (err) {
+      setError(err?.message || "Could not load fuel predictions");
     }
     setLoading(false);
   };

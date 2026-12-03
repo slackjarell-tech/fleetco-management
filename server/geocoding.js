@@ -46,6 +46,47 @@ export async function geocodeAddress(fields) {
   };
 }
 
+/** Reverse geocode GPS → closest street address (Nominatim). */
+export async function reverseGeocode(lat, lng) {
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+
+  await throttle();
+  const url = new URL('https://nominatim.openstreetmap.org/reverse');
+  url.searchParams.set('lat', String(latitude));
+  url.searchParams.set('lon', String(longitude));
+  url.searchParams.set('format', 'json');
+  url.searchParams.set('zoom', '18');
+  url.searchParams.set('addressdetails', '1');
+
+  const res = await fetch(url.toString(), {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (!data || data.error) return null;
+
+  const a = data.address || {};
+  const street = [a.house_number, a.road].filter(Boolean).join(' ');
+  const locality = a.city || a.town || a.village || a.hamlet || a.county || '';
+  const region = a.state || '';
+  const postal = a.postcode || '';
+  const shortAddress = [street || a.amenity || a.shop, locality, region, postal]
+    .filter(Boolean)
+    .join(', ');
+
+  return {
+    lat: latitude,
+    lng: longitude,
+    display_name: data.display_name || shortAddress,
+    short_address: shortAddress || data.display_name || `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+    city: locality,
+    state: region,
+    zip: postal,
+  };
+}
+
 export async function geocodeStopList(stops, { max = 40 } = {}) {
   const results = [];
   let geocoded = 0;

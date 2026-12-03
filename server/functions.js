@@ -280,7 +280,11 @@ export async function invokeFunction(name, body, user, ctx = null) {
     case 'simulateDrivers':
       return simulateDrivers(body, user);
     case 'predictFuelPrices':
-      return predictFuelPrices();
+      return await predictFuelPrices();
+    case 'reverseGeocode':
+      return reverseGeocodeLocation(body);
+    case 'ensureMapCatalog':
+      return await ensureMapCatalog(user);
     case 'createCheckout':
       return createCheckout(body, user);
     case 'sendNotification':
@@ -303,7 +307,7 @@ export async function invokeFunction(name, body, user, ctx = null) {
       console.log('[dvir review]', body);
       return { success: true };
     case 'refreshFuelPrices':
-      return { success: true, message: 'Fuel prices refreshed (local mode)' };
+      return refreshFuelPricesCatalog();
     case 'recordHosMovementEvent': {
       const { recordHosMovementEvent } = await import('./hosDutyEvents.js');
       return recordHosMovementEvent(body, user);
@@ -1691,10 +1695,52 @@ function simulateDrivers(body, user) {
   throw new Error('Unknown action');
 }
 
-function predictFuelPrices() {
-  const stations = filterEntities('FuelStation', { status: 'active' });
-  const dieselPrices = stations.filter((s) => s.diesel_price).map((s) => s.diesel_price);
-  const gasPrices = stations.filter((s) => s.gasoline_price).map((s) => s.gasoline_price);
+async function reverseGeocodeLocation(body) {
+  const { reverseGeocode } = await import('./geocoding.js');
+  const geo = await reverseGeocode(body?.lat, body?.lng);
+  if (!geo) {
+    const err = new Error('Could not resolve address for those coordinates');
+    err.status = 404;
+    throw err;
+  }
+  return geo;
+}
+
+async function ensureMapCatalog(user) {
+  if (!user) {
+    const err = new Error('Unauthorized');
+    err.status = 401;
+    throw err;
+  }
+  const mod = await import('./fuelStationCatalog.js');
+  return {
+    success: true,
+    fuel: mod.ensureUsaFuelStations(),
+    scales: mod.ensureUsaWeighScales(),
+  };
+}
+
+async function refreshFuelPricesCatalog() {
+  const mod = await import('./fuelStationCatalog.js');
+  const fuel = mod.ensureUsaFuelStations();
+  const prices = mod.refreshCatalogFuelPrices();
+  return {
+    success: true,
+    message: `Fuel catalog ready (${fuel.total} stations). Updated ${prices.refreshed} prices.`,
+    fuel,
+    prices,
+  };
+}
+
+async function predictFuelPrices() {
+  const mod = await import('./fuelStationCatalog.js');
+  mod.ensureUsaFuelStations();
+
+  const stations = listEntities('FuelStation').filter(
+    (s) => s.status === 'active' && s.station_type !== 'ev_charging',
+  );
+  const dieselPrices = stations.filter((s) => s.diesel_price).map((s) => Number(s.diesel_price));
+  const gasPrices = stations.filter((s) => s.gasoline_price).map((s) => Number(s.gasoline_price));
   const avgDiesel = dieselPrices.length
     ? dieselPrices.reduce((a, b) => a + b, 0) / dieselPrices.length
     : 3.85;
@@ -1702,24 +1748,34 @@ function predictFuelPrices() {
     ? gasPrices.reduce((a, b) => a + b, 0) / gasPrices.length
     : 3.45;
 
+  // Deterministic seasonal drift (no Math.random) so predictions always render
+  const dayOfYear = Math.floor(
+    (Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
+      - Date.UTC(new Date().getFullYear(), 0, 0)) / 86400000,
+  );
+  const weeklyWave = Math.sin((dayOfYear / 7) * Math.PI) * 0.04;
+
   const predictions = [];
   const now = new Date();
   for (let i = 0; i < 14; i++) {
     const d = new Date(now);
     d.setDate(d.getDate() + i);
-    const drift = (Math.random() - 0.5) * 0.02;
+    const drift = weeklyWave + (i / 14) * 0.03 * Math.sin((dayOfYear + i) / 3);
     predictions.push({
       date: d.toISOString().split('T')[0],
-      diesel_price: parseFloat((avgDiesel + drift * i * 0.1).toFixed(3)),
-      gasoline_price: parseFloat((avgGas + drift * i * 0.08).toFixed(3)),
-      trend: drift > 0.005 ? 'up' : drift < -0.005 ? 'down' : 'stable',
-      note: 'Local forecast model (no external AI)',
+      diesel_price: parseFloat((avgDiesel + drift).toFixed(3)),
+      gasoline_price: parseFloat((avgGas + drift * 0.85).toFixed(3)),
+      trend: drift > 0.01 ? 'up' : drift < -0.01 ? 'down' : 'stable',
+      note: stations.length
+        ? `Based on ${stations.length} mapped station prices`
+        : 'Baseline forecast — add stations for local accuracy',
     });
   }
   return {
     generated_at: now.toISOString(),
     current_avg_diesel: parseFloat(avgDiesel.toFixed(3)),
     current_avg_gas: parseFloat(avgGas.toFixed(3)),
+    station_count: stations.length,
     predictions,
   };
 }

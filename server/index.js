@@ -1364,6 +1364,7 @@ const ENTITY_NAMES = [
   'BrokerApplication', 'TrialRequest', 'LoadMessage', 'LoadMarketplaceEvent',
   'JobPosting', 'JobApplication',
   'VehicleVinEvent',
+  'CustomerGeoZone',
 ];
 
 const IMMUTABLE_ENTITY_TYPES = new Set(['LoadMessage', 'LoadMarketplaceEvent']);

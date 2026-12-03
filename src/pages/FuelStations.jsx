@@ -45,11 +45,16 @@ export default function FuelStations({ driverMode = false }) {
   const [activeDrivers, setActiveDrivers] = useState([]);
 
   const loadStations = useCallback(async () => {
+    // Seed nationwide catalog when empty so the map always shows priced stations
+    try {
+      await api.functions.invoke('ensureMapCatalog', {});
+    } catch { /* ignore if offline */ }
+
     const [data, locs] = await Promise.all([
       api.entities.FuelStation.filter({}),
       api.entities.DriverLocation.list('-timestamp', 500),
     ]);
-    setStations(data);
+    setStations((data || []).filter((s) => Number(s.lat) && Number(s.lng)));
     // Latest per driver (last 8 hours)
     const eightHoursAgo = Date.now() - 8 * 60 * 60 * 1000;
     const recent = (locs || []).filter(l => new Date(l.timestamp).getTime() > eightHoursAgo);
@@ -208,10 +213,10 @@ export default function FuelStations({ driverMode = false }) {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            {filtered.map(station => (
+            {filtered.filter((s) => Number(s.lat) && Number(s.lng)).map(station => (
               <Marker
                 key={station.id}
-                position={[station.lat || 0, station.lng || 0]}
+                position={[Number(station.lat), Number(station.lng)]}
                 icon={fuelIcon(station.diesel_price)}
               >
                 <Popup>
