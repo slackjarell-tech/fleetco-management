@@ -1,15 +1,10 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { HOME_IMAGES } from '@/lib/homeImages';
 import SandboxDemoEntry from '@/components/auth/SandboxDemoEntry';
-import { useAuth } from '@/lib/AuthContext';
 
-/** Centered courtyard hero — brand first; password portals on publish, one-click only in local sandbox. */
+/** Centered courtyard hero — brand first, one-click demo portals. */
 export default function HeroSection() {
-  const { appPublicSettings } = useAuth();
-  const sandboxDemo = Boolean(appPublicSettings?.public_settings?.sandbox_demo);
-
   return (
     <section id="home" className="relative min-h-[100svh] flex items-center justify-center overflow-hidden">
       <motion.div
@@ -49,9 +44,7 @@ export default function HeroSection() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65, delay: 0.4 }}
         >
-          {sandboxDemo
-            ? 'Private demo — open a portal in one click.'
-            : 'Private demo — sign in with your master email and password.'}
+          Private demo — tap a button to open a portal.
         </motion.p>
         <motion.div
           className="max-w-sm mx-auto"
@@ -59,24 +52,7 @@ export default function HeroSection() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.52 }}
         >
-          {sandboxDemo ? (
-            <SandboxDemoEntry tone="dark" roles={['tenant', 'property_manager']} heading="" />
-          ) : (
-            <div className="flex flex-col gap-2.5">
-              <Link
-                to="/driver/login"
-                className="inline-flex items-center justify-center font-semibold px-6 py-3.5 rounded-full bg-[var(--gj-glow)] hover:bg-white text-[var(--gj-ink)] transition-colors"
-              >
-                Tenant portal
-              </Link>
-              <Link
-                to="/login"
-                className="inline-flex items-center justify-center font-semibold px-6 py-3.5 rounded-full border-2 border-white/70 hover:border-white hover:bg-white/10 text-white transition-colors"
-              >
-                Landlord / Property manager
-              </Link>
-            </div>
-          )}
+          <SandboxDemoEntry tone="dark" roles={['tenant', 'property_manager']} heading="" />
         </motion.div>
       </div>
 

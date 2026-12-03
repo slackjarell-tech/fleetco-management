@@ -328,12 +328,10 @@ app.use(authMiddleware);
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
 /**
- * Local Try Live one-click only (`npm run dev` / `dev:server`).
- * Publish path (`npm start` / start:sandbox) sets NODE_ENV=production and
- * ALLOW_SANDBOX_ONE_CLICK=false — this endpoint must stay disabled there.
+ * Private GJ Rentals demo one-click — enabled when sandbox flags are on
+ * (dev / Try Live / start:sandbox). Issues a session for a seeded demo role.
  */
 function sandboxOneClickEnabled() {
-  if (process.env.NODE_ENV === 'production') return false;
   return (
     process.env.ALLOW_SANDBOX_ONE_CLICK === 'true'
     && process.env.GJ_RENTALS_SANDBOX === 'true'

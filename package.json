@@ -33,7 +33,7 @@
     "build:render": "npm run check:server && npm install --include=dev && vite build",
     "check:server": "node scripts/check-server-syntax.mjs",
     "start": "npm run start:sandbox",
-    "start:sandbox": "cross-env NODE_ENV=production GJ_RENTALS_SANDBOX=true ALLOW_SANDBOX_ONE_CLICK=false SEED_DEMO_DATA=true PURGE_DEMO_OPERATIONAL_DATA=false MARKETING_AUTOPILOT_DISABLED=true ALLOW_GENERATED_DEMO_PASSWORDS=true PRODUCT_BRAND=gj-rentals node server/index.js",
+    "start:sandbox": "cross-env NODE_ENV=production GJ_RENTALS_SANDBOX=true ALLOW_SANDBOX_ONE_CLICK=true SEED_DEMO_DATA=true PURGE_DEMO_OPERATIONAL_DATA=false MARKETING_AUTOPILOT_DISABLED=true ALLOW_GENERATED_DEMO_PASSWORDS=true PRODUCT_BRAND=gj-rentals node server/index.js",
     "start:demo": "npm run build && npm run start:sandbox",
     "start:prod": "npm run build && cross-env NODE_ENV=production SEED_DEMO_DATA=false GJ_RENTALS_SANDBOX=false ALLOW_SANDBOX_ONE_CLICK=false PURGE_DEMO_OPERATIONAL_DATA=true node server/index.js",
     "lint": "eslint . --quiet",
