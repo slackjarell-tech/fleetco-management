@@ -8,7 +8,18 @@ import {
   updateEntity,
 } from './db.js';
 import { computeNextDueDate } from './billing.js';
-import { subscriptionAmount as calcSubscriptionAmount, subscriptionAmountForCustomer, SUBSCRIPTION_PLANS, DEFAULT_SUBSCRIPTION_PLAN, unitCountFromCustomer } from './roles.js';
+import {
+  subscriptionAmount as calcSubscriptionAmount,
+  subscriptionAmountForCustomer,
+  SUBSCRIPTION_PLANS,
+  DEFAULT_SUBSCRIPTION_PLAN,
+  unitCountFromCustomer,
+  normalizeUnitCount,
+  STARTER_UNIT_COUNT,
+  PRICE_PER_UNIT_MONTHLY,
+  YEARLY_DISCOUNT_PERCENT,
+  yearlyTotal,
+} from './roles.js';
 import { isBrokerAccount } from './brokerAccounts.js';
 
 let stripeClient = null;
@@ -72,7 +83,41 @@ export async function ensureStripeCustomer(customerRecord) {
   return sc.id;
 }
 
-export function activateCustomerSubscription(customerId, { plan, term, stripeSubscriptionId, stripeCustomerId, amount }) {
+function perUnitStripeAmountCents(term = 'monthly') {
+  if (term === 'yearly') {
+    const perUnitYearly = yearlyTotal(PRICE_PER_UNIT_MONTHLY);
+    return Math.round(perUnitYearly * 100);
+  }
+  return Math.round(PRICE_PER_UNIT_MONTHLY * 100);
+}
+
+function buildInlineUnitPrice(term = 'monthly') {
+  const billingTerm = term === 'yearly' ? 'yearly' : 'monthly';
+  return {
+    currency: 'usd',
+    unit_amount: perUnitStripeAmountCents(billingTerm),
+    recurring: {
+      interval: billingTerm === 'yearly' ? 'year' : 'month',
+    },
+    product_data: {
+      name: 'FleetCo licensed fleet unit',
+      metadata: {
+        fleetco_price_per_unit_monthly: String(PRICE_PER_UNIT_MONTHLY),
+        fleetco_starter_units: String(STARTER_UNIT_COUNT),
+        fleetco_yearly_discount_percent: String(YEARLY_DISCOUNT_PERCENT),
+      },
+    },
+  };
+}
+
+export function activateCustomerSubscription(customerId, {
+  plan,
+  term,
+  stripeSubscriptionId,
+  stripeCustomerId,
+  amount,
+  unitCount,
+}) {
   const customer = getEntity('Customer', customerId);
   if (!customer) return null;
   if (isBrokerAccount(customer)) return customer;
@@ -80,16 +125,24 @@ export function activateCustomerSubscription(customerId, { plan, term, stripeSub
   const ts = nowIso();
   const subscriptionPlan = plan || customer.subscription_plan || DEFAULT_SUBSCRIPTION_PLAN;
   const subscriptionTerm = term || customer.subscription_term || 'monthly';
+  const licensedUnits = normalizeUnitCount(
+    unitCount ?? customer.fleet_size ?? STARTER_UNIT_COUNT,
+  );
   const subscriptionAmountValue =
     amount ??
-    subscriptionAmountForCustomer({ ...customer, subscription_plan: subscriptionPlan, subscription_term: subscriptionTerm }, subscriptionTerm) ??
-    calcSubscriptionAmount(subscriptionPlan, subscriptionTerm, unitCountFromCustomer(customer)) ??
+    calcSubscriptionAmount(subscriptionPlan, subscriptionTerm, licensedUnits) ??
+    subscriptionAmountForCustomer(
+      { ...customer, fleet_size: licensedUnits, subscription_plan: subscriptionPlan, subscription_term: subscriptionTerm },
+      subscriptionTerm,
+    ) ??
     customer.subscription_amount ??
     SUBSCRIPTION_PLANS[subscriptionPlan]?.perUnitMonthly;
 
   const nextDue = computeNextDueDate(ts, subscriptionTerm);
+  const nextFleetSize = Math.max(unitCountFromCustomer(customer), licensedUnits);
 
   const updated = updateEntity('Customer', customerId, {
+    fleet_size: nextFleetSize,
     subscription_plan: subscriptionPlan,
     subscription_term: subscriptionTerm,
     subscription_amount: typeof subscriptionAmountValue === 'number' ? subscriptionAmountValue : customer.subscription_amount,
@@ -111,6 +164,7 @@ export function activateCustomerSubscription(customerId, { plan, term, stripeSub
     plan: subscriptionPlan,
     term: subscriptionTerm,
     amount: subscriptionAmountValue,
+    unit_count: nextFleetSize,
     status: 'active',
     started_at: ts,
     collected_by: 'stripe',
@@ -162,15 +216,15 @@ export async function createStripeCheckoutSession({
 
   const term = billingTerm === 'yearly' ? 'yearly' : 'monthly';
   const plan = planName || DEFAULT_SUBSCRIPTION_PLAN;
+  // Optional override: set STRIPE_PRICE_PERUNIT_* (or pass priceId) only when that Stripe Price is $50/unit.
+  const forceEnvPrice = String(process.env.STRIPE_FORCE_ENV_UNIT_PRICE || '').toLowerCase() === 'true';
   const price = priceId || resolveStripePriceId(plan, term);
-  if (!price) {
-    throw new Error(`Stripe price not configured for ${plan} (${term}). Set STRIPE_PRICE_PERUNIT_${term.toUpperCase()} in environment.`);
-  }
+  const useEnvPrice = forceEnvPrice && !!price;
 
   const origin = appOrigin();
   let stripeCustomerId = null;
   let fleetCustomerId = customerId || user?.customer_id || '';
-  let units = Math.max(1, Number(unitCount || fleetSize) || 1);
+  let units = normalizeUnitCount(unitCount || fleetSize || STARTER_UNIT_COUNT);
 
   if (fleetCustomerId) {
     const record = getEntity('Customer', fleetCustomerId);
@@ -180,11 +234,16 @@ export async function createStripeCheckoutSession({
     }
   }
 
+  // Default: bill exactly PRICE_PER_UNIT_MONTHLY ($50) from code so checkout matches product pricing.
+  const lineItem = useEnvPrice
+    ? { price, quantity: units }
+    : { price_data: buildInlineUnitPrice(term), quantity: units };
+
   const sessionParams = {
     mode: 'subscription',
-    line_items: [{ price, quantity: units }],
+    line_items: [lineItem],
     success_url: `${origin}/portal/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/#pricing`,
+    cancel_url: `${origin}/portal/billing?checkout=cancelled`,
     allow_promotion_codes: true,
     billing_address_collection: 'auto',
     metadata: {
@@ -398,7 +457,7 @@ export async function syncCheckoutSession(sessionId, user) {
 
   const plan = session.metadata?.plan_name || customer.subscription_plan || DEFAULT_SUBSCRIPTION_PLAN;
   const term = session.metadata?.billing_term || customer.subscription_term || 'monthly';
-  const units = Math.max(1, Number(session.metadata?.unit_count) || unitCountFromCustomer(customer));
+  const units = normalizeUnitCount(session.metadata?.unit_count || unitCountFromCustomer(customer));
   const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
 
   activateCustomerSubscription(customer.id, {
@@ -407,6 +466,7 @@ export async function syncCheckoutSession(sessionId, user) {
     stripeSubscriptionId: subId,
     stripeCustomerId: typeof session.customer === 'string' ? session.customer : session.customer?.id,
     amount: calcSubscriptionAmount(plan, term, units),
+    unitCount: units,
   });
 
   if (session.metadata?.load_board_fee_acknowledged === 'true') {
@@ -442,17 +502,36 @@ export async function handleStripeWebhook(rawBody, signature) {
     if (customer) {
       const plan = session.metadata?.plan_name || customer.subscription_plan;
       const term = session.metadata?.billing_term || customer.subscription_term;
+      const units = normalizeUnitCount(session.metadata?.unit_count || unitCountFromCustomer(customer));
       activateCustomerSubscription(customer.id, {
         plan,
         term,
         stripeSubscriptionId: session.subscription,
         stripeCustomerId: session.customer,
-        amount: calcSubscriptionAmount(plan, term),
+        amount: calcSubscriptionAmount(plan, term, units),
+        unitCount: units,
       });
       if (session.metadata?.load_board_fee_acknowledged === 'true') {
         const { recordLoadBoardFeeAcknowledgmentOnCustomer } = await import('./loadBoardFeeAcknowledgment.js');
         recordLoadBoardFeeAcknowledgmentOnCustomer(customer.id, { source: 'stripe_webhook' });
       }
+    }
+  }
+
+  if (event.type === 'customer.subscription.updated') {
+    const sub = event.data.object;
+    const customer = await resolveCustomerFromStripeObject(sub);
+    if (customer) {
+      const qty = Number(sub.items?.data?.[0]?.quantity);
+      const units = normalizeUnitCount(qty || sub.metadata?.unit_count || unitCountFromCustomer(customer));
+      const term = sub.metadata?.billing_term || customer.subscription_term || 'monthly';
+      const plan = sub.metadata?.plan_name || customer.subscription_plan || DEFAULT_SUBSCRIPTION_PLAN;
+      updateEntity('Customer', customer.id, {
+        fleet_size: Math.max(unitCountFromCustomer(customer), units),
+        subscription_amount: calcSubscriptionAmount(plan, term, units),
+        subscription_status: sub.status === 'active' ? 'active' : customer.subscription_status,
+        stripe_subscription_id: sub.id || customer.stripe_subscription_id,
+      });
     }
   }
 
@@ -505,10 +584,102 @@ export async function handleStripeWebhook(rawBody, signature) {
   return { received: true, type: event.type };
 }
 
+/**
+ * Increase licensed fleet units for a paying customer.
+ * Updates Stripe subscription quantity when a subscription already exists;
+ * otherwise starts Checkout for the target unit count.
+ */
+export async function upgradeCustomerLicensedUnits(body, user) {
+  if (!user?.customer_id) {
+    throw Object.assign(new Error('Customer account required'), { status: 403 });
+  }
+
+  const customer = getEntity('Customer', user.customer_id);
+  if (!customer) throw Object.assign(new Error('Customer not found'), { status: 404 });
+  if (isBrokerAccount(customer)) {
+    throw Object.assign(new Error('Broker accounts do not use per-unit fleet licensing'), { status: 400 });
+  }
+
+  const currentUnits = unitCountFromCustomer(customer);
+  const desiredUnits = normalizeUnitCount(body.unitCount || body.units || body.fleet_size);
+  if (desiredUnits <= currentUnits) {
+    throw Object.assign(
+      new Error(`Choose more than your current ${currentUnits} licensed units to upgrade.`),
+      { status: 400 },
+    );
+  }
+
+  const billingTerm = body.billingTerm === 'yearly'
+    ? 'yearly'
+    : (customer.subscription_term === 'yearly' ? 'yearly' : 'monthly');
+  const stripe = getStripe();
+
+  if (stripe && customer.stripe_subscription_id) {
+    const sub = await stripe.subscriptions.retrieve(customer.stripe_subscription_id);
+    const item = sub.items?.data?.[0];
+    if (!item?.id) {
+      throw new Error('Stripe subscription has no billable item to update');
+    }
+    await stripe.subscriptions.update(customer.stripe_subscription_id, {
+      items: [{ id: item.id, quantity: desiredUnits }],
+      proration_behavior: 'create_prorations',
+      metadata: {
+        ...(sub.metadata || {}),
+        customer_id: customer.id,
+        unit_count: String(desiredUnits),
+        plan_name: customer.subscription_plan || DEFAULT_SUBSCRIPTION_PLAN,
+        billing_term: billingTerm,
+      },
+    });
+
+    const amount = calcSubscriptionAmount(
+      customer.subscription_plan || DEFAULT_SUBSCRIPTION_PLAN,
+      billingTerm,
+      desiredUnits,
+    );
+    updateEntity('Customer', customer.id, {
+      fleet_size: desiredUnits,
+      subscription_amount: amount,
+      subscription_term: billingTerm,
+      subscription_status: 'active',
+      payment_status: 'current',
+      system_paused: false,
+    });
+
+    createEntity('Subscription', {
+      customer_id: customer.id,
+      plan: customer.subscription_plan || DEFAULT_SUBSCRIPTION_PLAN,
+      term: billingTerm,
+      amount,
+      unit_count: desiredUnits,
+      status: 'active',
+      started_at: nowIso(),
+      collected_by: 'stripe',
+      type: 'unit_upgrade',
+    });
+
+    return {
+      success: true,
+      upgraded: true,
+      unitCount: desiredUnits,
+      amount,
+      message: `Licensed units increased to ${desiredUnits}. Stripe will prorate the difference.`,
+    };
+  }
+
+  return createCheckoutWithFallback({
+    ...body,
+    planName: customer.subscription_plan || DEFAULT_SUBSCRIPTION_PLAN,
+    billingTerm,
+    unitCount: desiredUnits,
+    load_board_fee_acknowledged: true,
+  }, user);
+}
+
 export async function createCheckoutWithFallback(body, user) {
   const planName = body.planName || body.plan || DEFAULT_SUBSCRIPTION_PLAN;
   const billingTerm = body.billingTerm === 'yearly' ? 'yearly' : 'monthly';
-  const unitCount = Math.max(1, Number(body.unitCount || body.fleet_size || body.units) || 1);
+  const unitCount = normalizeUnitCount(body.unitCount || body.fleet_size || body.units || STARTER_UNIT_COUNT);
 
   const { requireLoadBoardFeeAcknowledgment } = await import('./loadBoardFeeAcknowledgment.js');
   requireLoadBoardFeeAcknowledgment(body);

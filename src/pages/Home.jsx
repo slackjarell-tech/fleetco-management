@@ -34,7 +34,7 @@ export default function Home() {
     <div className="min-h-screen bg-white font-body">
       <PageMeta
         title="Fleet Software & Load Board for Carriers"
-        description="FleetCo Management — all-in-one fleet portal and load board for owner-operators and small carriers. $35/unit/mo."
+        description="FleetCo Management — all-in-one fleet portal and load board for owner-operators and small carriers. $50/unit/mo."
       />
       <NavBar />
       {paymentStatus?.type === 'success' && (

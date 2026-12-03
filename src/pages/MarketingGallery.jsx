@@ -97,7 +97,7 @@ export default function MarketingGallery() {
           className="rounded-xl border-2 border-indigo-500 bg-indigo-50 p-4 hover:bg-indigo-100 transition-colors sm:col-span-2 lg:col-span-1"
         >
           <div className="font-black text-slate-900 text-sm">Investor Cost & Revenue (36 slides)</div>
-          <p className="text-xs text-slate-600 mt-1">Hosting (Render vs AWS), unit economics at $35/unit, 10-year growth, FSI combined revenue, full data scope.</p>
+          <p className="text-xs text-slate-600 mt-1">Hosting (Render vs AWS), unit economics at $50/unit, 10-year growth, FSI combined revenue, full data scope.</p>
           <span className="inline-flex items-center gap-1 mt-2 text-xs font-bold text-indigo-900"><Download className="w-3 h-3" /> Download .pptx</span>
         </a>
         <a

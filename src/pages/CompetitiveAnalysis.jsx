@@ -117,7 +117,7 @@ const COMPETITORS = [
 ];
 
 const FLEETCO_PLANS = [
-  { name: 'Per Unit', price: '$35/unit/mo', vehicles: 'Any size', ppm: '$35/unit' },
+  { name: 'Per Unit', price: '$50/unit/mo', vehicles: 'Any size', ppm: '$50/unit' },
   { name: 'Annual', price: '5% off', vehicles: 'Billed yearly', ppm: '$33.25/unit/mo equiv.' },
   { name: 'Enterprise', price: 'Custom', vehicles: '50+ units', ppm: 'Volume pricing' },
 ];
@@ -235,7 +235,7 @@ export default function CompetitiveAnalysis() {
                 <tr className="bg-amber-50">
                   <td className="px-5 py-3.5 font-black text-slate-900">FleetCo Management ⭐</td>
                   <td className="px-5 py-3.5 text-slate-600">All-in-One Operations</td>
-                  <td className="px-5 py-3.5 font-bold text-amber-600">$35/unit/mo</td>
+                  <td className="px-5 py-3.5 font-bold text-amber-600">$50/unit/mo</td>
                   <td className="px-5 py-3.5 text-slate-600">5-100+ trucks</td>
                   <td className="px-5 py-3.5"><span className="text-green-600 font-bold">No</span></td>
                 </tr>

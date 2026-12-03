@@ -141,7 +141,7 @@ export const PRICING_FAQ = [
   },
   {
     q: 'Can I switch plans as my fleet grows?',
-    a: 'Yes. Billing is per unit at $35/unit/month. Add or remove units anytime — we prorate through Stripe. Pay yearly and save 5%.',
+    a: 'Yes. Billing is per unit at $50/unit/month. Add or remove units anytime — we prorate through Stripe. Pay yearly and save 5%.',
   },
   {
     q: 'Is there a free trial?',

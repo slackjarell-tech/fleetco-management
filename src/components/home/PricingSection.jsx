@@ -3,6 +3,7 @@ import { CheckCircle, Loader2, Star } from 'lucide-react';
 import { api } from '@/api/apiClient';
 import {
   PRICE_PER_UNIT_MONTHLY,
+  STARTER_UNIT_COUNT,
   YEARLY_DISCOUNT_PERCENT,
   DEFAULT_SUBSCRIPTION_PLAN,
   pricingSummary,
@@ -37,7 +38,7 @@ const enterprisePlan = {
 export default function PricingSection() {
   const [loading, setLoading] = useState(false);
   const [billingTerm, setBillingTerm] = useState('monthly');
-  const [units, setUnits] = useState(5);
+  const [units, setUnits] = useState(STARTER_UNIT_COUNT);
   const [feeAcknowledged, setFeeAcknowledged] = useState(false);
 
   const summary = pricingSummary(units, billingTerm);
@@ -82,8 +83,8 @@ export default function PricingSection() {
           <span className="text-amber-500 font-bold text-sm tracking-widest uppercase">Pricing</span>
           <h2 className="text-3xl sm:text-4xl font-black text-white mt-2">Simple, Per-Unit Pricing</h2>
           <p className="text-slate-400 mt-3 max-w-xl mx-auto">
-            {formatPrice(PRICE_PER_UNIT_MONTHLY)} per fleet unit per month. No tiers. Cancel anytime.
-            Save {YEARLY_DISCOUNT_PERCENT}% when you pay annually.
+            {formatPrice(PRICE_PER_UNIT_MONTHLY)} per fleet unit per month. Starts at {STARTER_UNIT_COUNT} units.
+            Pay to unlock more before adding vehicles. Save {YEARLY_DISCOUNT_PERCENT}% when you pay annually.
           </p>
         </div>
 
@@ -147,7 +148,7 @@ export default function PricingSection() {
               </label>
               <input
                 type="range"
-                min={1}
+                min={STARTER_UNIT_COUNT}
                 max={50}
                 value={units}
                 onChange={(e) => setUnits(Number(e.target.value))}

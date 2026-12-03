@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usePrefillSearchFromUrl } from '@/lib/usePrefillSearchFromUrl';
 import { api } from '@/api/apiClient';
 import VehicleDetailPanel from '@/components/fleet/VehicleDetailPanel';
@@ -167,12 +168,12 @@ export default function Fleet() {
             <p className={`text-xs mt-1 font-semibold ${unitUsage.overLimit ? 'text-red-600' : 'text-slate-600'}`}>
               Licensed units: {unitUsage.inUse} / {unitUsage.limit} in use
               {unitUsage.remaining === 0 && !unitUsage.overLimit ? ' — at limit' : ''}
-              {unitUsage.overLimit ? ' — over limit; contact FleetCo' : ''}
+              {unitUsage.overLimit ? ' — over limit; pay for more units on Subscription' : ''}
             </p>
           )}
         </div>
         {(showAdminAddButtons || showCustomerAddWizard) && (
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap justify-end">
             {showAdminAddButtons && (
               <>
                 <Button onClick={() => { setEditVehicle(null); setDefaultUnitType('trailer'); setShowModal(true); }} variant="outline" className="font-bold">
@@ -183,7 +184,14 @@ export default function Fleet() {
                 </Button>
               </>
             )}
-            {showCustomerAddWizard && (
+            {showCustomerAddWizard && unitUsage && unitUsage.remaining <= 0 ? (
+              <Link to="/portal/billing">
+                <Button className="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold">
+                  Pay to add more units
+                </Button>
+              </Link>
+            ) : null}
+            {showCustomerAddWizard && (!unitUsage || unitUsage.remaining > 0) && (
               <Button
                 onClick={() => setShowAddWizard(true)}
                 className="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold"
