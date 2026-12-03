@@ -328,12 +328,12 @@ app.use(authMiddleware);
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
 /**
- * Private GJ Rentals sandbox one-click entry.
- * Requires ALLOW_SANDBOX_ONE_CLICK + GJ_RENTALS_SANDBOX + PRODUCT_BRAND=gj-rentals.
- * Uses server-side generated/gitignored DEMO_DRIVER_PASSWORD — never sent to the client.
- * start:prod leaves ALLOW_SANDBOX_ONE_CLICK unset/false.
+ * Local Try Live one-click only (`npm run dev` / `dev:server`).
+ * Publish path (`npm start` / start:sandbox) sets NODE_ENV=production and
+ * ALLOW_SANDBOX_ONE_CLICK=false — this endpoint must stay disabled there.
  */
 function sandboxOneClickEnabled() {
+  if (process.env.NODE_ENV === 'production') return false;
   return (
     process.env.ALLOW_SANDBOX_ONE_CLICK === 'true'
     && process.env.GJ_RENTALS_SANDBOX === 'true'

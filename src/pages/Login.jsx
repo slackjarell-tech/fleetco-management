@@ -6,10 +6,13 @@ import PortalLoginForm, { MASTER_DEMO_EMAIL } from '@/components/auth/PortalLogi
 import SandboxDemoEntry from '@/components/auth/SandboxDemoEntry';
 import PageMeta from '@/components/home/PageMeta';
 import { HOME_IMAGES } from '@/lib/homeImages';
+import { useAuth } from '@/lib/AuthContext';
 
-/** Staff portal — master email/password + one-click landlord entry. */
+/** Staff portal — master email/password; one-click only in local Try Live sandbox. */
 export default function Login() {
   const [searchParams] = useSearchParams();
+  const { appPublicSettings } = useAuth();
+  const sandboxDemo = Boolean(appPublicSettings?.public_settings?.sandbox_demo);
   if (searchParams.get('app') === 'driver') {
     return <Navigate to="/driver/login" replace />;
   }
@@ -59,13 +62,15 @@ export default function Login() {
                 submitLabel="Sign in to landlord portal"
                 defaultEmail={MASTER_DEMO_EMAIL}
               />
-              <div className="border-t border-[var(--gj-ink)]/10 pt-5">
-                <SandboxDemoEntry
-                  tone="light"
-                  roles={['property_manager']}
-                  heading="Or one-click demo landlord"
-                />
-              </div>
+              {sandboxDemo ? (
+                <div className="border-t border-[var(--gj-ink)]/10 pt-5">
+                  <SandboxDemoEntry
+                    tone="light"
+                    roles={['property_manager']}
+                    heading="Or one-click demo landlord"
+                  />
+                </div>
+              ) : null}
             </div>
 
             <p className="text-center text-sm text-[var(--gj-ink)]/55 mt-6">

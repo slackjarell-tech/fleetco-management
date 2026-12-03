@@ -8,9 +8,13 @@ import SandboxDemoEntry from '@/components/auth/SandboxDemoEntry';
 import PageMeta from '@/components/home/PageMeta';
 import { HOME_IMAGES } from '@/lib/homeImages';
 import { initDriverBackgroundSupport } from '@/lib/driverBackground';
+import { useAuth } from '@/lib/AuthContext';
 
-/** Tenant portal — master email/password works here too + one-click tenant. */
+/** Tenant portal — master email/password; one-click only in local Try Live sandbox. */
 export default function DriverLogin() {
+  const { appPublicSettings } = useAuth();
+  const sandboxDemo = Boolean(appPublicSettings?.public_settings?.sandbox_demo);
+
   useEffect(() => {
     initDriverBackgroundSupport();
   }, []);
@@ -69,13 +73,15 @@ export default function DriverLogin() {
                 driverMode
                 defaultEmail={MASTER_DEMO_EMAIL}
               />
-              <div className="border-t border-[var(--gj-ink)]/10 pt-5">
-                <SandboxDemoEntry
-                  tone="light"
-                  roles={['tenant']}
-                  heading="Or one-click demo tenant"
-                />
-              </div>
+              {sandboxDemo ? (
+                <div className="border-t border-[var(--gj-ink)]/10 pt-5">
+                  <SandboxDemoEntry
+                    tone="light"
+                    roles={['tenant']}
+                    heading="Or one-click demo tenant"
+                  />
+                </div>
+              ) : null}
             </div>
 
             <p className="text-center text-sm text-[var(--gj-ink)]/55 mt-6">
