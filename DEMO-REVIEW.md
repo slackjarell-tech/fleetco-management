@@ -1,18 +1,18 @@
-# FleetCo Demo Review Sandbox
+# GJ Rentals Demo Sandbox
 
-Local / Cursor-hosted demo of the FleetCo portal with seeded sample fleet data.
+Local / Cursor-hosted **GJ Rentals** demo on the FleetCo Management stack, with property-flavored seed data.
 
 ## Demo logins
 
 Passwords come from environment variables (or generated sandbox secrets under `server/data/`, which is gitignored):
 
-| Role | Email | Env var |
-|------|-------|---------|
-| Executive admin | `admin@fleetco.com` | `DEMO_ADMIN_PASSWORD` |
-| Fleet manager | `manager@fleetco.com` | `DEMO_DRIVER_PASSWORD` |
-| Customer portal | `slackjarell@gmail.com` | `REVIEW_DEMO_PASSWORD` |
-| Drivers | `driver1@fleetco.com` … `driver5@fleetco.com` | `DEMO_DRIVER_PASSWORD` |
-| Owner | `jarell.slack@fleetcomanagement.org` | `OWNER_BOOTSTRAP_PASSWORD` |
+| Role | Email | Env var | Path |
+|------|-------|---------|------|
+| Property manager | `pm@demo.gjrentials.com` | `DEMO_DRIVER_PASSWORD` | `/login` |
+| Maintenance tech | `tech@demo.gjrentials.com` | `DEMO_DRIVER_PASSWORD` | `/login` |
+| Tenant | `tenant@demo.gjrentials.com` | `DEMO_DRIVER_PASSWORD` | `/driver/login` |
+| Executive admin | `admin@fleetco.com` | `DEMO_ADMIN_PASSWORD` | `/login` |
+| Owner | `jarell.slack@fleetcomanagement.org` | `OWNER_BOOTSTRAP_PASSWORD` | `/login` |
 
 Set `JWT_SECRET` for hosted deployments.
 
@@ -23,11 +23,10 @@ npm install
 npm run dev
 ```
 
-## Production-style demo (`npm start`)
+## Production-style demo (`npm start` / `npm run start:demo`)
 
 ```bash
-npm run build
-npm start
+npm run start:demo
 ```
 
-`npm start` sets `SEED_DEMO_DATA=true` and `ALLOW_GENERATED_DEMO_PASSWORDS=true` so the sandbox can boot without embedding passwords in source. Render production keeps `SEED_DEMO_DATA=false` via `render.yaml` and starts with `node server/index.js` directly.
+`npm start` on this branch sets `SEED_DEMO_DATA=true`, `PRODUCT_BRAND=gj-rentals`, and `ALLOW_GENERATED_DEMO_PASSWORDS=true` so the sandbox can boot without embedding passwords in source.

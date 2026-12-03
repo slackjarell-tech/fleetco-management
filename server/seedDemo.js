@@ -25,20 +25,6 @@ export const REVIEW_CUSTOMER_PORTAL = {
   companyName: 'Slack Demo Transport LLC',
 };
 
-/**
- * bcrypt hash for the protected personal demo portal password (slackjarell@gmail.com).
- * Plaintext is never stored in source. This account is always restored to this hash on
- * boot unless REVIEW_DEMO_PASSWORD is explicitly set (then that env value wins).
- */
-const PROTECTED_REVIEW_PASSWORD_HASH =
-  '$2b$10$WLsq9NVfvIINKDqMRYD7Be65HILYLCpP313/Ca6bjxNn0gjrq4LH2';
-
-function resolveReviewPortalPasswordHash() {
-  // Always use the protected personal demo password hash. Do not let a stale
-  // REVIEW_DEMO_PASSWORD on the host override JaRell's fixed demo login.
-  return PROTECTED_REVIEW_PASSWORD_HASH;
-}
-
 /** Shared demo password for all tester driver accounts (env / generated — never a fixed literal). */
 export function getDemoDriverPassword() {
   return resolveSecretPassword('DEMO_DRIVER_PASSWORD');
@@ -518,32 +504,34 @@ export function ensureReviewCustomerDemo(options = {}) {
   const truck = trucks[0];
   const trailer = vehicles.find((v) => v.unit_type === 'trailer');
 
+  const reviewPassword = REVIEW_CUSTOMER_PORTAL.password;
+  if (!reviewPassword) {
+    console.warn('[seed] Skipping review portal login — set REVIEW_DEMO_PASSWORD');
+  }
+  const hash = reviewPassword ? bcrypt.hashSync(reviewPassword, 10) : null;
   const sidebarModules = defaultSidebarModulesForRole('customer_owner');
   let portalUser = getUserRowByEmail(portalEmail);
-  // Always (re)apply the protected demo password so this account cannot drift or stay wiped.
-  const hash = resolveReviewPortalPasswordHash();
-  if (!portalUser) {
-    portalUser = createUser({
-      email: portalEmail,
-      passwordHash: hash,
-      fullName: REVIEW_CUSTOMER_PORTAL.fullName,
-      role: 'customer_owner',
-      customerId: customer.id,
-      sidebarModules,
-      phone: '(360) 952-1249',
-    });
-    console.log(`[seed] Restored protected review portal login ${portalEmail}`);
-  } else {
-    updateUser(portalUser.id, {
-      full_name: REVIEW_CUSTOMER_PORTAL.fullName,
-      role: 'customer_owner',
-      customer_id: customer.id,
-      password_hash: hash,
-      sidebar_modules: sidebarModules,
-      status: 'active',
-    });
-    portalUser = getUserRowByEmail(portalEmail);
-    console.log(`[seed] Ensured protected review portal login ${portalEmail}`);
+  if (hash) {
+    if (!portalUser) {
+      portalUser = createUser({
+        email: portalEmail,
+        passwordHash: hash,
+        fullName: REVIEW_CUSTOMER_PORTAL.fullName,
+        role: 'customer_owner',
+        customerId: customer.id,
+        sidebarModules,
+        phone: '(360) 952-1249',
+      });
+    } else {
+      updateUser(portalUser.id, {
+        full_name: REVIEW_CUSTOMER_PORTAL.fullName,
+        role: 'customer_owner',
+        customer_id: customer.id,
+        password_hash: hash,
+        sidebar_modules: sidebarModules,
+        status: 'active',
+      });
+    }
   }
 
   if (portalUser) {
@@ -725,7 +713,7 @@ export function ensureReviewCustomerDemo(options = {}) {
     customerId: customer.id,
     company: customer.company_name,
     portalEmail,
-    portalPassword: REVIEW_CUSTOMER_PORTAL.password,
+    portalPasswordEnv: 'REVIEW_DEMO_PASSWORD',
     added,
     logins: getReviewCustomerLogins(),
   };

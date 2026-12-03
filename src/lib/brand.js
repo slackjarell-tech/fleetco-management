@@ -1,45 +1,45 @@
-/** FleetCo brand constants (shared with marketing/brand.js) */
+/** GJ Rentals — independent property management brand (demo). */
 export const SOCIAL = {
-  facebook: 'https://www.facebook.com/fleetcomanagement',
-  linkedin: 'https://www.linkedin.com/company/fleetco-management',
-  youtube: 'https://www.youtube.com/@fleetcomanagement',
+  facebook: '',
+  linkedin: '',
+  youtube: '',
 };
 
 export const BRAND = {
-  company: 'FleetCo Management LLC',
-  shortName: 'FleetCo Management',
-  phone: '(360) 952-1249',
-  phoneTel: '+13609521249',
-  email: 'support@fleetcomanagement.org',
-  supportEmail: 'support@fleetcomanagement.org',
-  website: 'https://fleetcomanagement.org',
-  url: 'https://fleetcomanagement.org',
-  location: 'Dallas, TX',
-  tagline: 'Move freight. We handle the rest.',
-  ownersLine: 'FleetCo Management LLC',
+  company: 'GJ Rentals',
+  shortName: 'GJ Rentals',
+  phone: '(214) 555-0190',
+  phoneTel: '+12145550190',
+  email: 'hello@demo.gjrentials.com',
+  supportEmail: 'support@demo.gjrentials.com',
+  website: 'demo.gjrentials.com',
+  url: '/',
+  location: 'Dallas–Fort Worth, TX',
+  tagline: 'Neighborhood homes, looked after.',
+  ownersLine: 'GJ Rentals',
   pricing: [
-    { name: 'Per Unit', price: '$35/unit/mo', fleetSize: 'Any fleet size', detail: 'Full portal · driver app · fuel & maintenance · pay only for units you run' },
-    { name: 'Enterprise', price: 'Custom pricing', priceSub: 'Quote on request', fleetSize: '16+ vehicles', detail: 'Tailored scope · telematics · custom integrations · dedicated account team', contactOnly: true },
+    { name: 'Residents', price: 'Included', fleetSize: 'Your lease', detail: 'Maintenance requests, messages, and documents' },
+    { name: 'Owners', price: 'Custom', priceSub: 'By portfolio', fleetSize: 'Multi-unit', detail: 'Property ops portal for managers and techs', contactOnly: true },
   ],
 };
 
-export const CLIENT_DECK_DOWNLOAD = '/marketing/FleetCo-Client-Presentation.pptx';
-export const CAPABILITIES_DECK_DOWNLOAD = '/marketing/FleetCo-System-Capabilities-Review.pptx';
-export const DEEP_DIVE_DECK_DOWNLOAD = '/marketing/FleetCo-System-Deep-Dive-Review.pptx';
-export const TELEMATICS_DECK_DOWNLOAD = '/marketing/FleetCo-Smartphone-Telematics-Demo.pptx';
-export const INVESTOR_ECONOMICS_DECK_DOWNLOAD = '/marketing/FleetCo-Investor-Cost-Revenue-Analysis.pptx';
-export const RAISE_2M_DECK_DOWNLOAD = '/marketing/FleetCo-2M-Raise-Pitch-Deck.pptx';
-export const CLIENT_VIDEO_URL = '/marketing/FleetCo-Client-Presentation.mp4';
-export const BUSINESS_PLAN_PDF = '/marketing/FleetCo-Business-Plan.pdf';
-export const REVENUE_PROJECTIONS_PDF = '/marketing/FleetCo-Revenue-Projections-10Year.pdf';
-export const REVENUE_PANDL_PDF = '/marketing/FleetCo-Revenue-PandL-Scenarios.pdf';
-/** Portal-authenticated download (see GET /api/portal/user-manual.pdf). */
+/** Kept as empty stubs so leftover portal imports do not break the build. */
+export const CLIENT_DECK_DOWNLOAD = '#';
+export const CAPABILITIES_DECK_DOWNLOAD = '#';
+export const DEEP_DIVE_DECK_DOWNLOAD = '#';
+export const TELEMATICS_DECK_DOWNLOAD = '#';
+export const INVESTOR_ECONOMICS_DECK_DOWNLOAD = '#';
+export const RAISE_2M_DECK_DOWNLOAD = '#';
+export const CLIENT_VIDEO_URL = '#';
+export const BUSINESS_PLAN_PDF = '#';
+export const REVENUE_PROJECTIONS_PDF = '#';
+export const REVENUE_PANDL_PDF = '#';
 export const USER_MANUAL_PDF = '/api/portal/user-manual.pdf';
 
 export const LEGAL = {
-  company: 'FleetCo Management LLC',
-  foundedYear: 2022,
-  patentNotice: 'Patent Pending. FleetCo platform and related fleet management systems are proprietary.',
-  driverAppName: 'FleetCo Driver',
-  driverAppNotice: 'FleetCo Driver mobile application — Patent Pending. All rights reserved.',
+  company: 'GJ Rentals',
+  foundedYear: 2026,
+  patentNotice: 'GJ Rentals demo website and portal.',
+  driverAppName: 'GJ Rentals Resident',
+  driverAppNotice: 'Resident portal for tenants of GJ Rentals properties.',
 };

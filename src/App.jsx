@@ -20,8 +20,6 @@ import Reports from './pages/Reports';
 import Accounting from './pages/Accounting';
 import AppLayout from './components/AppLayout';
 import Login from './pages/Login';
-import Register from './pages/Register';
-import BrokerRegister from './pages/BrokerRegister';
 
 import WorkOrders from './pages/WorkOrders';
 import Customers from './pages/Customers';
@@ -46,7 +44,6 @@ import FleetCommand from './pages/FleetCommand';
 import MyDeliveryRoute from './pages/MyDeliveryRoute';
 import Payroll from './pages/Payroll';
 import RouteBuilder from './pages/RouteBuilder';
-import InvestorOverview from './pages/InvestorOverview';
 import IFTADashboard from './pages/IFTADashboard';
 import TimeClock from './pages/TimeClock';
 import DriverPayrollSummary from './pages/DriverPayrollSummary';
@@ -60,8 +57,6 @@ import DevFeedbackDashboard from './pages/DevFeedbackDashboard';
 import CustomerInsights from './pages/CustomerInsights';
 import CustomerManual from './pages/CustomerManual';
 import CustomerTutorial from './pages/CustomerTutorial';
-import SystemManual from './pages/SystemManual';
-import MarketingMaterials from './pages/MarketingMaterials';
 import ChangePassword from './pages/ChangePassword';
 import SetPassword from './pages/SetPassword';
 import ForgotPassword from './pages/ForgotPassword';
@@ -70,17 +65,11 @@ import ServiceTemplates from './pages/ServiceTemplates';
 import VehiclePartsResearch from './pages/VehiclePartsResearch';
 import ModulePreferences from './pages/ModulePreferences';
 import NotificationPreferences from './pages/NotificationPreferences';
-import Advertisement from './pages/Advertisement';
-import MarketingGallery from './pages/MarketingGallery';
-import CompetitiveAnalysis from './pages/CompetitiveAnalysis';
 import Revan from './pages/Revan';
 import SubscriptionBilling from './pages/SubscriptionBilling';
 import FleetCoPayroll from './pages/FleetCoPayroll';
-import SltMarketingHub from './pages/SltMarketingHub';
 import SltBillingHub from './pages/SltBillingHub';
 import EldPortal from './pages/EldPortal';
-import JobsBoardPublic from './pages/JobsBoardPublic';
-import JobDetailPublic from './pages/JobDetailPublic';
 import HiringHub from './pages/HiringHub';
 import RouteDashboard from './pages/RouteDashboard';
 import DataBackup from './pages/DataBackup';
@@ -97,18 +86,8 @@ import DriverScans from './pages/DriverScans';
 import DriverMedia from './pages/DriverMedia';
 import About from './pages/About';
 import Contact from './pages/Contact';
-import PricingPage from './pages/PricingPage';
-import FeaturesPage from './pages/FeaturesPage';
-import DriverAppPage from './pages/DriverAppPage';
-import YardManagementPage from './pages/YardManagementPage';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
-import LoadBoardMarketingPage from './pages/marketing/LoadBoardMarketingPage';
-import ForBrokersPage from './pages/marketing/ForBrokersPage';
-import ForFleetsPage from './pages/marketing/ForFleetsPage';
-import ComparePage from './pages/marketing/ComparePage';
-import StartTrialPage from './pages/marketing/StartTrialPage';
-import OwnerOperatorSoftwarePage from './pages/marketing/OwnerOperatorSoftwarePage';
 import BrokerApplications from './pages/BrokerApplications';
 
 const AuthenticatedApp = () => {
@@ -130,8 +109,8 @@ const AuthenticatedApp = () => {
       <Route path="/login" element={<Login />} />
       <Route path="/login/driver" element={<Navigate to="/driver/login" replace />} />
       <Route path="/driver/login" element={<DriverLogin />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/broker-signup" element={<BrokerRegister />} />
+      <Route path="/register" element={<Navigate to="/contact" replace />} />
+      <Route path="/broker-signup" element={<Navigate to="/contact" replace />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
 
@@ -214,11 +193,11 @@ const AuthenticatedApp = () => {
           <Route path="service-templates" element={<ServiceTemplates />} />
           <Route path="module-preferences" element={<ModulePreferences />} />
           <Route path="notification-preferences" element={<NotificationPreferences />} />
-          <Route path="advertisement" element={<Advertisement />} />
-          <Route path="marketing-gallery" element={<MarketingGallery />} />
-          <Route path="competitive-analysis" element={<CompetitiveAnalysis />} />
+          <Route path="advertisement" element={<Navigate to="/portal" replace />} />
+          <Route path="marketing-gallery" element={<Navigate to="/portal" replace />} />
+          <Route path="competitive-analysis" element={<Navigate to="/portal" replace />} />
           <Route path="revan" element={<Revan />} />
-          <Route path="slt-marketing" element={<SltMarketingHub />} />
+          <Route path="slt-marketing" element={<Navigate to="/portal" replace />} />
           <Route path="hiring" element={<HiringHub />} />
           <Route path="broker-applications" element={<BrokerApplications />} />
           <Route path="slt-billing" element={<SltBillingHub />} />
@@ -230,28 +209,29 @@ const AuthenticatedApp = () => {
           <Route path="tutorial" element={<CustomerTutorial />} />
         </Route>
       </Route>
-      <Route path="/fleet-owners" element={<Navigate to="/for-fleets" replace />} />
-      <Route path="/manual" element={<Navigate to="/portal/manual" replace />} />
+      {/* Public GJ Rentals site — fleet marketing routes redirect home */}
       <Route path="/tutorial" element={<Navigate to="/portal/tutorial" replace />} />
-      <Route path="/system-manual" element={<SystemManual />} />
-      <Route path="/materials" element={<MarketingMaterials />} />
       <Route path="/about" element={<About />} />
       <Route path="/contact" element={<Contact />} />
-      <Route path="/pricing" element={<PricingPage />} />
-      <Route path="/features" element={<FeaturesPage />} />
-      <Route path="/driver-app" element={<DriverAppPage />} />
-      <Route path="/yard-management" element={<YardManagementPage />} />
-      <Route path="/load-board" element={<LoadBoardMarketingPage />} />
-      <Route path="/for-brokers" element={<ForBrokersPage />} />
-      <Route path="/for-fleets" element={<ForFleetsPage />} />
-      <Route path="/compare" element={<ComparePage />} />
-      <Route path="/start-trial" element={<StartTrialPage />} />
-      <Route path="/owner-operator-software" element={<OwnerOperatorSoftwarePage />} />
-      <Route path="/jobs" element={<JobsBoardPublic />} />
-      <Route path="/jobs/:slug" element={<JobDetailPublic />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
-      <Route path="/overview" element={<InvestorOverview />} />
+      <Route path="/manual" element={<Navigate to="/portal/manual" replace />} />
+      <Route path="/overview" element={<Navigate to="/" replace />} />
+      <Route path="/pricing" element={<Navigate to="/contact" replace />} />
+      <Route path="/features" element={<Navigate to="/about" replace />} />
+      <Route path="/driver-app" element={<Navigate to="/driver/login" replace />} />
+      <Route path="/yard-management" element={<Navigate to="/" replace />} />
+      <Route path="/load-board" element={<Navigate to="/" replace />} />
+      <Route path="/for-brokers" element={<Navigate to="/" replace />} />
+      <Route path="/for-fleets" element={<Navigate to="/" replace />} />
+      <Route path="/fleet-owners" element={<Navigate to="/" replace />} />
+      <Route path="/compare" element={<Navigate to="/" replace />} />
+      <Route path="/start-trial" element={<Navigate to="/contact" replace />} />
+      <Route path="/owner-operator-software" element={<Navigate to="/" replace />} />
+      <Route path="/jobs" element={<Navigate to="/contact" replace />} />
+      <Route path="/jobs/:slug" element={<Navigate to="/contact" replace />} />
+      <Route path="/materials" element={<Navigate to="/" replace />} />
+      <Route path="/system-manual" element={<Navigate to="/" replace />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

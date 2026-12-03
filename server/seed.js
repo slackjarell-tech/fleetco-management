@@ -12,7 +12,8 @@ import {
   nowIso,
 } from './db.js';
 import { computeNextDueDate } from './billing.js';
-import { seedDemoData, ensureReviewCustomerDemo } from './seedDemo.js';
+import { seedDemoData } from './seedDemo.js';
+import { ensureGjRentalsDemo } from './seedGjRentals.js';
 import { repairCustomerPortalLogins } from './repairCustomerLogins.js';
 import { getStoreStats } from './db.js';
 import { defaultSidebarModulesForRole } from './customerRoles.js';
@@ -202,13 +203,16 @@ export function seedDatabase() {
   if (allowDemoSeed) {
     const result = seedDemoData();
     if (result?.created) console.log('Demo fleet data ready for client presentations');
+    // Property-flavored GJ Rentals logins/units on top of (or instead of empty) fleet seed
+    ensureGjRentalsDemo();
+  } else if (process.env.PRODUCT_BRAND === 'gj-rentals') {
+    ensureGjRentalsDemo();
   } else {
     console.log('[seed] SEED_DEMO_DATA disabled — no demo customers/fleet seed');
   }
 
   // Purge seeded demo orgs + ops records every boot when enabled (idempotent).
   // Preserves real Customer rows and owner/staff/customer portal logins.
-  // Never removes the protected personal review account (slackjarell@gmail.com).
   if (process.env.PURGE_DEMO_OPERATIONAL_DATA === 'true') {
     if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
     const result = purgeDemoOperationalData();
@@ -218,17 +222,6 @@ export function seedDatabase() {
       'utf8',
     );
     console.log('[seed] Demo purge complete (customers/logins preserved)');
-  }
-
-  // Always ensure JaRell's protected customer-portal demo login exists (and is restored
-  // after a bad purge). Password from REVIEW_DEMO_PASSWORD, or built-in protected hash.
-  try {
-    ensureReviewCustomerDemo({
-      flood: false,
-      forcePasswordReset: process.env.REVIEW_DEMO_FORCE_PASSWORD_RESET === 'true',
-    });
-  } catch (err) {
-    console.warn('[seed] Protected review portal ensure failed:', err?.message || err);
   }
 
   // Backfill manager assignment on demo customers (fixes blank Customers tab for fleet managers)

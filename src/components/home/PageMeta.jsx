@@ -2,15 +2,15 @@ import { useEffect } from 'react';
 import { BRAND } from '@/lib/brand';
 
 const DEFAULT = {
-  title: 'FleetCo Management — Fleet Operations Portal',
+  title: 'GJ Rentals — Neighborhood homes, looked after',
   description:
-    'FleetCo Management helps owner-operators and small fleets cut costs, stay DOT compliant, and manage vehicles, fuel, repairs, and payroll in one portal.',
+    'GJ Rentals is a residential property management company — leasing, care, and a simple resident portal.',
   path: '/',
 };
 
-/** Sets document title and meta description for public marketing pages. */
+/** Sets document title and meta description for public pages. */
 export default function PageMeta({ title, description, path = '' }) {
-  const fullTitle = title ? `${title} — FleetCo Management` : DEFAULT.title;
+  const fullTitle = title ? `${title} — GJ Rentals` : DEFAULT.title;
   const desc = description || DEFAULT.description;
   const url = `${BRAND.website}${path || ''}`;
 

@@ -70,19 +70,11 @@ export function mergeStorePreserveData(existing, incoming) {
   };
 }
 
-/** Personal demo portal that must be restorable on boot even during startup integrity. */
-const PROTECTED_REVIEW_EMAIL = 'slackjarell@gmail.com';
-
 export function sanitizeUserPatch(userId, fields, getUserById) {
   if (!startupPhase || !fields?.password_hash) return fields;
 
   const row = getUserById(userId);
   if (!row?.password_hash) return fields;
-
-  // Allow intentional restore of the protected personal demo login.
-  if (String(row.email || '').trim().toLowerCase() === PROTECTED_REVIEW_EMAIL) {
-    return fields;
-  }
 
   if (fields.password_hash !== row.password_hash) {
     console.log(`[integrity] Preserved password for ${row.email} during startup`);

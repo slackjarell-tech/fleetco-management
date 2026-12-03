@@ -1659,7 +1659,12 @@ app.post('/api/entities/:type', requireAuth, async (req, res) => {
     if (!sanitized.ok) return res.status(sanitized.status).json({ error: sanitized.error });
     body = sanitized.data;
   }
-  let payload = stampEntityForCreate(type, body, ctx);
+  let payload;
+  try {
+    payload = stampEntityForCreate(type, body, ctx);
+  } catch (err) {
+    return res.status(err.status || 403).json({ error: err.message });
+  }
   if (type === 'Customer') {
     payload = stampCustomerNumber({
       driver_dual_camera_enabled: true,

@@ -56,7 +56,22 @@ function resolveVehicleId(unitRef) {
 function enrichRecord(type, record, user, ctx) {
   const data = { ...record };
 
-  if (ctx?.customerId && !data.customer_id) {
+  // Portal / scoped imports cannot write another tenant's customer_id.
+  const lockedCustomerId =
+    ctx?.customerId
+    || (!['owner', 'executive', 'fleet_manager', 'fleet_coordinator'].includes(user?.role)
+      ? user?.customer_id
+      : null);
+
+  if (lockedCustomerId) {
+    if (data.customer_id && data.customer_id !== lockedCustomerId) {
+      throw new Error('Cannot create records for another organization');
+    }
+    if (data.assigned_customer_id && data.assigned_customer_id !== lockedCustomerId) {
+      throw new Error('Cannot assign records to another organization');
+    }
+    data.customer_id = lockedCustomerId;
+  } else if (ctx?.customerId && !data.customer_id) {
     data.customer_id = ctx.customerId;
   } else if (user?.customer_id && !data.customer_id) {
     data.customer_id = user.customer_id;

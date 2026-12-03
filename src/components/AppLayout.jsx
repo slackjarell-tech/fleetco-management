@@ -44,7 +44,7 @@ const NAV_GROUPS = [
       { label: 'Fleet Command', icon: Map, path: '/portal/fleet-command', alwaysShow: true, customerDispatch: true },
       { label: 'Executive View', icon: Crown, path: '/portal/executive' },
       { label: 'Load Marketplace', icon: Package, path: '/portal/load-marketplace', sltOnly: true },
-      { label: 'FleetCo Payroll', icon: DollarSign, path: '/portal/fleetco-payroll' },
+      { label: 'Payroll', icon: DollarSign, path: '/portal/fleetco-payroll' },
       { label: 'Customer Insights', icon: BarChart2, path: '/portal/customer-insights', internalOnly: true },
     ]
   },
@@ -68,9 +68,9 @@ const NAV_GROUPS = [
     label: 'Fleet',
     icon: Truck,
     items: [
-      { label: 'Fleet Units', icon: Truck, path: '/portal/fleet' },
-      { label: 'Fleet P&L', icon: TrendingUp, path: '/portal/fleetpnl' },
-      { label: 'Vehicle TCO', icon: TrendingUp, path: '/portal/tco' },
+      { label: 'Units', icon: Truck, path: '/portal/fleet' },
+      { label: 'Portfolio P&L', icon: TrendingUp, path: '/portal/fleetpnl' },
+      { label: 'Unit Cost (TCO)', icon: TrendingUp, path: '/portal/tco' },
       { label: 'Repairs Dashboard', icon: Wrench, path: '/portal/repairs' },
       { label: 'Work Orders', icon: ClipboardList, path: '/portal/workorders' },
       { label: 'Diagnostics', icon: Cpu, path: '/portal/diagnostics' },
@@ -82,19 +82,19 @@ const NAV_GROUPS = [
     items: [
       { label: 'Preventive Maint.', icon: Wrench, path: '/portal/maintenance' },
       { label: 'Maint. Calendar', icon: Calendar, path: '/portal/calendar' },
-      { label: 'Pre-Trip Checklist', icon: ClipboardCheck, path: '/portal/pretrip' },
+      { label: 'Move-in Checklist', icon: ClipboardCheck, path: '/portal/pretrip' },
       { label: 'Inspections', icon: ClipboardCheck, path: '/portal/inspections' },
       { label: 'Service Templates', icon: ClipboardList, path: '/portal/service-templates' },
       { label: 'Parts Inventory', icon: Archive, path: '/portal/parts' },
-      { label: 'Vehicle Parts Research', icon: Search, path: '/portal/vehicle-lookup' },
+      { label: 'Parts Research', icon: Search, path: '/portal/vehicle-lookup' },
       { label: 'Vendors & Contracts', icon: Store, path: '/portal/vendors' },
     ]
   },
   {
-    label: 'Drivers & Payroll',
+    label: 'Tenants & Payroll',
     icon: Users,
     items: [
-      { label: 'Drivers', icon: UserCheck, path: '/portal/drivers' },
+      { label: 'Tenants', icon: UserCheck, path: '/portal/drivers' },
       { label: 'Hiring Hub', icon: Briefcase, path: '/portal/hiring', hrOnly: true },
       { label: 'Driver Scorecards', icon: Award, path: '/portal/scorecard' },
       { label: 'Driver Media', icon: Video, path: '/portal/driver-media' },
@@ -318,7 +318,7 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
                   disabled={loadingCustomers}
                   className="w-full bg-slate-800 border border-slate-600 text-white text-xs rounded-lg px-2 py-2 focus:outline-none focus:ring-1 focus:ring-amber-500"
                 >
-                  <option value="">All customers (FleetCo)</option>
+                  <option value="">All portfolios (GJ Rentals)</option>
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.customer_number ? `#${c.customer_number} · ` : ''}{c.company_name || c.contact_name || c.id}
@@ -507,7 +507,7 @@ function AppLayoutShell({ user, open, setOpen, showBulkImport, setShowBulkImport
             </Button>
             <div className="flex items-center gap-2 lg:hidden">
               <FleetcoLogo size={36} variant="icon" />
-              <span className="font-bold text-slate-900 text-sm">FleetCo</span>
+              <span className="font-bold text-slate-900 text-sm">GJ Rentals</span>
             </div>
           </div>
           {!fullBleedMain && (

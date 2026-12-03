@@ -11,14 +11,14 @@ import { assertUserDeleteAllowed, sanitizeUserPatch } from './dataIntegrity.js';
 export { getStoreStats, exportStoreSnapshot };
 
 export const DEFAULT_SITE_SETTINGS = {
-  hero_badge: 'Dallas, TX — Serving Owner Operators Nationwide',
-  hero_title_line1: 'Keep Your Fleet',
-  hero_title_highlight: 'Running Strong.',
+  hero_badge: 'Dallas, TX — Property management demo',
+  hero_title_line1: 'GJ Rentals.',
+  hero_title_highlight: 'Your property portal.',
   hero_description:
-    'FleetCo Management LLC helps owner operators and small fleet owners cut costs, find parts, optimize fuel, and stay compliant — so you can focus on moving freight, not managing breakdowns.',
-  tagline: 'Move freight. We handle the rest.',
-  contact_email: 'support@fleetcomanagement.org',
-  contact_phone: '(360) 952-1249',
+    'Temporary GJ Rentals demo — tenants, maintenance techs, and property managers share one portal for rent status, work orders, messaging, and docs. Built on the FleetCo stack until custom domain goes live.',
+  tagline: 'Property ops in one portal.',
+  contact_email: 'support@demo.gjrentials.com',
+  contact_phone: '(214) 555-0190',
   company_location: 'Dallas, TX',
 };
 

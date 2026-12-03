@@ -1,88 +1,87 @@
 import React, { useEffect } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Smartphone, Truck, ArrowLeft } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Home } from 'lucide-react';
 import FleetcoLogo from '@/components/home/FleetcoLogo';
 import PortalLoginForm from '@/components/auth/PortalLoginForm';
-import DriverAppDownload from '@/components/shared/DriverAppDownload';
-import DriverAppBranding from '@/components/mobile/DriverAppBranding';
 import PageMeta from '@/components/home/PageMeta';
+import { HOME_IMAGES } from '@/lib/homeImages';
 import { initDriverBackgroundSupport } from '@/lib/driverBackground';
 
-/**
- * Standalone FleetCo Driver web app entry — separate from the client portal login.
- * Works in mobile browsers until native iOS/Android builds are live.
- */
+/** Resident / tenant sign-in */
 export default function DriverLogin() {
   useEffect(() => {
     initDriverBackgroundSupport();
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-900 flex flex-col">
+    <div className="min-h-screen grid lg:grid-cols-2 font-body">
       <PageMeta
-        title="FleetCo Driver — Sign In"
-        description="Sign in to FleetCo Driver for routes, clock-in, fuel logs, dashcam, and fleet messaging."
+        title="Resident sign in"
+        description="Sign in to GJ Rentals as a resident for maintenance requests, messaging, and home updates."
         path="/driver/login"
       />
 
-      <header className="px-4 py-4 flex items-center justify-between max-w-lg mx-auto w-full">
-        <Link to="/" className="flex items-center gap-2 text-slate-400 hover:text-white text-sm font-semibold transition-colors">
-          <ArrowLeft className="w-4 h-4" /> Home
-        </Link>
-        <FleetcoLogo size={36} variant="icon" />
-        <Link to="/login" className="text-xs text-slate-500 hover:text-amber-400 font-semibold">
-          Portal
-        </Link>
-      </header>
-
-      <main className="flex-1 flex flex-col justify-center px-4 py-8 max-w-lg mx-auto w-full">
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-amber-500/20 border border-amber-500/40 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <Truck className="w-8 h-8 text-amber-400" />
-          </div>
-          <h1 className="text-2xl font-black text-white">FleetCo Driver</h1>
-          <p className="text-slate-400 text-sm mt-2">
-            Routes, clock-in, fuel, dashcam &amp; messaging — synced with your fleet portal.
+      <div className="relative hidden lg:block overflow-hidden order-2 lg:order-1">
+        <motion.div
+          className="absolute inset-0 bg-cover bg-center"
+          initial={{ scale: 1.05 }}
+          animate={{ scale: 1 }}
+          transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+          style={{ backgroundImage: `url("${HOME_IMAGES.resident}")` }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--gj-ink)] via-[var(--gj-ink)]/55 to-[var(--gj-ink)]/15" />
+        <div className="absolute bottom-0 left-0 right-0 p-10 text-[#f7f8fa]">
+          <p className="font-display text-3xl font-extrabold tracking-tight mb-2">Your home portal</p>
+          <p className="text-[#f7f8fa]/85 max-w-sm leading-relaxed">
+            Request maintenance, message your property team, and keep updates in one place.
           </p>
         </div>
+      </div>
 
-        <div className="bg-slate-800/80 border border-slate-700 rounded-2xl p-6 shadow-xl">
-          <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-widest mb-4">
-            <Smartphone className="w-4 h-4" /> Driver sign in
+      <div className="flex flex-col justify-center bg-[var(--gj-mist)] px-6 py-12 sm:px-10 lg:px-16 order-1 lg:order-2">
+        <div className="w-full max-w-md mx-auto">
+          <div className="flex items-center justify-between mb-10">
+            <Link to="/">
+              <FleetcoLogo size={40} tone="light" />
+            </Link>
+            <Link to="/" className="text-sm font-display font-semibold text-[var(--gj-ink)]/50 hover:text-[var(--gj-sage)]">
+              Home
+            </Link>
           </div>
 
-          <PortalLoginForm
-            variant="dark"
-            submitLabel="Sign In to Driver App"
-            driverMode
-          />
+          <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
+            <div className="flex items-center gap-3 mb-3">
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-[var(--gj-fog)] text-[var(--gj-sage)]">
+                <Home className="w-5 h-5" />
+              </span>
+              <h1 className="font-display text-3xl font-extrabold text-[var(--gj-ink)] tracking-tight">Resident sign in</h1>
+            </div>
+            <p className="text-[var(--gj-ink)]/60 text-sm mb-8">Residents — work orders, messages, and unit activity.</p>
 
-          <p className="text-center text-xs text-slate-500 mt-4">
-            Use credentials from your fleet administrator.
-            {' '}
-            <Link to="/forgot-password" className="text-amber-400 hover:underline">Forgot password?</Link>
-          </p>
+            <div className="bg-white/90 border border-[var(--gj-ink)]/10 rounded-sm p-6 sm:p-8">
+              <PortalLoginForm
+                variant="light"
+                submitLabel="Sign in as resident"
+                driverMode
+                demoRole="tenant"
+                demoLabel="Use demo tenant email"
+              />
+            </div>
+
+            <p className="text-center text-sm text-[var(--gj-ink)]/55 mt-6">
+              Property manager or tech?{' '}
+              <Link to="/login" className="text-[var(--gj-sage)] font-display font-semibold hover:underline">
+                Staff portal
+              </Link>
+            </p>
+          </motion.div>
         </div>
-
-        <div className="mt-8">
-          <p className="text-center text-xs text-slate-500 mb-3">Native app coming to App Store &amp; Google Play</p>
-          <DriverAppDownload variant="compact" className="justify-center" />
-        </div>
-
-        <p className="text-center text-sm text-slate-500 mt-6">
-          Fleet manager or owner?{' '}
-          <Link to="/login" className="text-amber-400 font-semibold hover:underline">
-            Sign in to Client Portal
-          </Link>
-        </p>
-
-        <DriverAppBranding variant="login" className="mt-8 border-t-0" />
-      </main>
+      </div>
     </div>
   );
 }
 
-/** Legacy URL support */
 export function DriverLoginRedirect() {
   return <Navigate to="/driver/login" replace />;
 }
