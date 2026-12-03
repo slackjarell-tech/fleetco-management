@@ -79,8 +79,21 @@ function normalizeEvent(raw, ctx) {
   };
 }
 
+function roadVisionAiDisabled() {
+  return (
+    process.env.PRODUCT_BRAND === 'gj-rentals'
+    || process.env.DISABLE_DRIVING_SAFETY_AI === 'true'
+    || process.env.NODE_ENV === 'production'
+  );
+}
+
 async function analyzeWithGemini({ imageBase64, mime, cameraFacing, speed }) {
   const model = process.env.GEMINI_VISION_MODEL || 'gemini-2.0-flash';
+  // Never forward road/cabin frames to third-party vision APIs in GJ Rentals or production demos.
+  if (roadVisionAiDisabled()) {
+    return { events: [], model: 'disabled' };
+  }
+
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiApiKey()}`;
 
   const roadPrompt = `You are FleetCo Safety AI analyzing a ROAD-FACING dashcam frame.
@@ -125,6 +138,7 @@ If nothing concerning, return [].`;
  */
 export function analyzeDashcamFrameAsync(frame, session, options = {}) {
   if (!frame?.image_url || !session) return;
+  if (roadVisionAiDisabled()) return;
 
   const cameraFacing = frame.camera_facing || 'road';
   // Privacy: driver/cabin imagery stays on FleetCo — never forwarded to Gemini.

@@ -73,8 +73,11 @@ function ensureDemoUser(spec, password) {
       ...(spec.customerId ? { customer_id: spec.customerId } : {}),
       ...(spec.sidebarModules ? { sidebar_modules: spec.sidebarModules } : {}),
     };
-    // Keep temp demo logins in sync with the sandbox password when available.
-    if (password) patch.password_hash = bcrypt.hashSync(password, 10);
+    // Never rotate passwords on every boot — only fill a missing hash, or when explicitly forced.
+    const forceReset = process.env.GJ_RENTALS_FORCE_DEMO_PASSWORD_RESET === 'true';
+    if (password && (forceReset || !existing.password_hash)) {
+      patch.password_hash = bcrypt.hashSync(password, 10);
+    }
     updateUser(existing.id, patch);
     return findUserByEmail(spec.email);
   }

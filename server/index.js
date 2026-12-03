@@ -900,7 +900,10 @@ app.post('/api/agents/conversations/:id/messages', requireAuth, async (req, res)
   }
 });
 
-registerJobBoardRoutes(app, requireAuth);
+// GJ Rentals PMS demo does not expose the public hiring board.
+if (process.env.PRODUCT_BRAND !== 'gj-rentals') {
+  registerJobBoardRoutes(app, requireAuth);
+}
 
 app.post('/api/work-orders/:id/comments', requireAuth, async (req, res) => {
   try {
@@ -2336,12 +2339,14 @@ async function startServer() {
     import('./revanJarvisLoop.js').then(({ startRevanJarvisLoop }) => {
       startRevanJarvisLoop();
     }).catch((err) => console.warn('[revan] jarvis loop not started', err.message));
-    import('./jobApplicantAutopilot.js').then(({ startJobApplicantAutopilotScheduler }) => {
-      startJobApplicantAutopilotScheduler();
-    }).catch((err) => console.warn('[job-applicant-autopilot] scheduler not started', err.message));
-    import('./loadCarrierPayments.js').then(({ startCarrierPaymentScheduler }) => {
-      startCarrierPaymentScheduler();
-    }).catch((err) => console.warn('[carrier-payments] scheduler not started', err.message));
+    if (process.env.PRODUCT_BRAND !== 'gj-rentals') {
+      import('./jobApplicantAutopilot.js').then(({ startJobApplicantAutopilotScheduler }) => {
+        startJobApplicantAutopilotScheduler();
+      }).catch((err) => console.warn('[job-applicant-autopilot] scheduler not started', err.message));
+      import('./loadCarrierPayments.js').then(({ startCarrierPaymentScheduler }) => {
+        startCarrierPaymentScheduler();
+      }).catch((err) => console.warn('[carrier-payments] scheduler not started', err.message));
+    }
     logStorageStartup();
     import('./driverMediaAccess.js').then(({ ensureDriverMediaDefaults }) => {
       ensureDriverMediaDefaults();

@@ -4,96 +4,35 @@ import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
-import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from '@/components/ProtectedRoute';
-// Add page imports here
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
-import LoadBoard from './pages/LoadBoard';
 import Invoices from './pages/Invoices';
-import CompanyTerritories from './pages/CompanyTerritories';
-import FuelAudits from './pages/FuelAudits';
-import FuelStations from './pages/FuelStations';
 import Fleet from './pages/Fleet';
-import Reports from './pages/Reports';
-import Accounting from './pages/Accounting';
 import AppLayout from './components/AppLayout';
 import Login from './pages/Login';
-
 import WorkOrders from './pages/WorkOrders';
-import Customers from './pages/Customers';
-import Team from './pages/Team';
 import Inspections from './pages/Inspections';
-import Maintenance from './pages/Maintenance';
 import Drivers from './pages/Drivers.jsx';
-import RepairsDashboard from './pages/RepairsDashboard';
 import PartInventory from './pages/PartInventory';
-import MaintenanceCalendar from './pages/MaintenanceCalendar';
-import PreTripChecklist from './pages/PreTripChecklist';
-import HOSReport from './pages/HOSReport';
-import Diagnostics from './pages/Diagnostics';
-import Vendors from './pages/Vendors';
-import Assistant from './pages/Assistant';
-import ExecutiveDashboard from './pages/ExecutiveDashboard';
-import LoadMarketplaceExecutive from './pages/LoadMarketplaceExecutive';
 import Messages from './pages/Messages';
-import Navigation from './pages/Navigation';
-import FleetPnL from './pages/FleetPnL';
-import FleetCommand from './pages/FleetCommand';
-import MyDeliveryRoute from './pages/MyDeliveryRoute';
-import Payroll from './pages/Payroll';
-import RouteBuilder from './pages/RouteBuilder';
-import IFTADashboard from './pages/IFTADashboard';
-import TimeClock from './pages/TimeClock';
-import DriverPayrollSummary from './pages/DriverPayrollSummary';
-import ComplianceTracker from './pages/ComplianceTracker';
-import IncidentReports from './pages/IncidentReports';
-import FleetMap from './pages/FleetMap';
-import YardManagement from './pages/YardManagement';
-import DriverScorecard from './pages/DriverScorecard';
-import VehicleTCO from './pages/VehicleTCO';
-import DevFeedbackDashboard from './pages/DevFeedbackDashboard';
-import CustomerInsights from './pages/CustomerInsights';
 import CustomerManual from './pages/CustomerManual';
 import CustomerTutorial from './pages/CustomerTutorial';
 import ChangePassword from './pages/ChangePassword';
 import SetPassword from './pages/SetPassword';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
-import ServiceTemplates from './pages/ServiceTemplates';
-import VehiclePartsResearch from './pages/VehiclePartsResearch';
-import ModulePreferences from './pages/ModulePreferences';
-import NotificationPreferences from './pages/NotificationPreferences';
-import Revan from './pages/Revan';
-import SubscriptionBilling from './pages/SubscriptionBilling';
-import FleetCoPayroll from './pages/FleetCoPayroll';
-import SltBillingHub from './pages/SltBillingHub';
-import EldPortal from './pages/EldPortal';
-import HiringHub from './pages/HiringHub';
-import RouteDashboard from './pages/RouteDashboard';
-import DataBackup from './pages/DataBackup';
 import DriverLogin from './pages/driver/DriverLogin';
 import DriverMobileLayout from './components/mobile/DriverMobileLayout';
 import DriverMobileHome from './pages/driver/DriverMobileHome';
-import DriverScan from './pages/driver/DriverScan';
-import DriverDashcam from './pages/driver/DriverDashcam';
-import DriverSharedVideos from './pages/driver/DriverSharedVideos';
-import DriverFuelStations from './pages/driver/DriverFuelStations';
-import DriverFuelCards from './pages/driver/DriverFuelCards';
 import DriverWorkOrders from './pages/driver/DriverWorkOrders';
-import DriverScans from './pages/DriverScans';
-import DriverMedia from './pages/DriverMedia';
 import About from './pages/About';
 import Contact from './pages/Contact';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
-import BrokerApplications from './pages/BrokerApplications';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings } = useAuth();
 
-  // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
       <div className="fixed inset-0 flex items-center justify-center">
@@ -102,7 +41,6 @@ const AuthenticatedApp = () => {
     );
   }
 
-  // Render the main app
   return (
     <Routes>
       <Route path="/" element={<Home />} />
@@ -114,27 +52,15 @@ const AuthenticatedApp = () => {
       <Route path="/forgot-password" element={<Navigate to="/" replace />} />
       <Route path="/reset-password" element={<Navigate to="/" replace />} />
 
-      {/* FleetCo Driver mobile app — iOS / Android + mobile web */}
+      {/* Resident portal — PMS only */}
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/driver/login" replace />} />}>
         <Route path="/driver" element={<DriverMobileLayout />}>
           <Route index element={<DriverMobileHome />} />
-          <Route path="clock" element={<TimeClock />} />
-          <Route path="route" element={<MyDeliveryRoute />} />
-          <Route path="scan" element={<DriverScan />} />
-          <Route path="dashcam" element={<DriverDashcam />} />
-          <Route path="videos" element={<DriverSharedVideos />} />
-          <Route path="loads" element={<LoadBoard />} />
-          <Route path="navigation" element={<Navigation />} />
           <Route path="messages" element={<Messages />} />
-          <Route path="hos" element={<HOSReport />} />
           <Route path="inspections" element={<Inspections />} />
-          <Route path="fuel" element={<FuelAudits />} />
-          <Route path="fuel-stations" element={<DriverFuelStations />} />
-          <Route path="fuel-cards" element={<DriverFuelCards />} />
           <Route path="workorders" element={<DriverWorkOrders />} />
-          <Route path="pretrip" element={<PreTripChecklist />} />
-          <Route path="incidents" element={<IncidentReports />} />
           <Route path="change-password" element={<ChangePassword />} />
+          <Route path="*" element={<Navigate to="/driver" replace />} />
         </Route>
       </Route>
 
@@ -142,104 +68,33 @@ const AuthenticatedApp = () => {
         <Route path="/set-password" element={<SetPassword />} />
         <Route path="/portal" element={<AppLayout />}>
           <Route index element={<Dashboard />} />
-          <Route path="loads" element={<LoadBoard />} />
           <Route path="invoices" element={<Invoices />} />
-          <Route path="fuel" element={<FuelAudits />} />
-          <Route path="fuel-stations" element={<FuelStations />} />
           <Route path="fleet" element={<Fleet />} />
-          <Route path="reports" element={<Reports />} />
-          <Route path="accounting" element={<Accounting />} />
-          <Route path="repairs" element={<RepairsDashboard />} />
           <Route path="workorders" element={<WorkOrders />} />
-          <Route path="customers" element={<Customers />} />
-          <Route path="team" element={<Navigate to="/portal/customers" replace />} />
-          <Route path="inspections" element={<Inspections />} />
-          <Route path="maintenance" element={<Maintenance />} />
           <Route path="drivers" element={<Drivers />} />
           <Route path="parts" element={<PartInventory />} />
-          <Route path="vehicle-lookup" element={<VehiclePartsResearch />} />
-          <Route path="calendar" element={<MaintenanceCalendar />} />
-          <Route path="pretrip" element={<PreTripChecklist />} />
-          <Route path="hos" element={<HOSReport />} />
-          <Route path="diagnostics" element={<Diagnostics />} />
-          <Route path="vendors" element={<Vendors />} />
-          <Route path="company-territories" element={<CompanyTerritories />} />
-          <Route path="assistant" element={<Assistant />} />
-          <Route path="executive" element={<ExecutiveDashboard />} />
-          <Route path="load-marketplace" element={<LoadMarketplaceExecutive />} />
-          <Route path="billing" element={<SubscriptionBilling />} />
-          <Route path="fleetco-payroll" element={<FleetCoPayroll />} />
-          <Route path="customer-insights" element={<CustomerInsights />} />
           <Route path="messages" element={<Messages />} />
-          <Route path="navigation" element={<Navigation />} />
-          <Route path="fleetpnl" element={<FleetPnL />} />
-          <Route path="pd-command" element={<FleetCommand />} />
-          <Route path="fleet-command" element={<FleetCommand />} />
-          <Route path="my-route" element={<MyDeliveryRoute />} />
-          <Route path="payroll" element={<Payroll />} />
-          <Route path="route-builder" element={<RouteBuilder />} />
-          <Route path="route-dashboard" element={<RouteDashboard />} />
-          <Route path="ifta" element={<IFTADashboard />} />
-          <Route path="timeclock" element={<TimeClock />} />
-          <Route path="driver-payroll" element={<DriverPayrollSummary />} />
-          <Route path="compliance" element={<ComplianceTracker />} />
-          <Route path="incidents" element={<IncidentReports />} />
-          <Route path="fleet-map" element={<FleetMap />} />
-          <Route path="yard-management" element={<YardManagement />} />
-          <Route path="scorecard" element={<DriverScorecard />} />
-          <Route path="tco" element={<VehicleTCO />} />
-          <Route path="dev-feedback" element={<DevFeedbackDashboard />} />
           <Route path="change-password" element={<ChangePassword />} />
-          <Route path="service-templates" element={<ServiceTemplates />} />
-          <Route path="module-preferences" element={<ModulePreferences />} />
-          <Route path="notification-preferences" element={<NotificationPreferences />} />
-          <Route path="advertisement" element={<Navigate to="/portal" replace />} />
-          <Route path="marketing-gallery" element={<Navigate to="/portal" replace />} />
-          <Route path="competitive-analysis" element={<Navigate to="/portal" replace />} />
-          <Route path="revan" element={<Revan />} />
-          <Route path="slt-marketing" element={<Navigate to="/portal" replace />} />
-          <Route path="hiring" element={<HiringHub />} />
-          <Route path="broker-applications" element={<BrokerApplications />} />
-          <Route path="slt-billing" element={<SltBillingHub />} />
-          <Route path="eld" element={<EldPortal />} />
-          <Route path="data-backup" element={<DataBackup />} />
-          <Route path="driver-scans" element={<DriverScans />} />
-          <Route path="driver-media" element={<DriverMedia />} />
           <Route path="manual" element={<CustomerManual />} />
           <Route path="tutorial" element={<CustomerTutorial />} />
+          <Route path="*" element={<Navigate to="/portal" replace />} />
         </Route>
       </Route>
-      {/* Public GJ Rentals site — fleet marketing routes redirect home */}
+
       <Route path="/tutorial" element={<Navigate to="/portal/tutorial" replace />} />
       <Route path="/about" element={<About />} />
       <Route path="/contact" element={<Contact />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/manual" element={<Navigate to="/portal/manual" replace />} />
-      <Route path="/overview" element={<Navigate to="/" replace />} />
-      <Route path="/pricing" element={<Navigate to="/contact" replace />} />
-      <Route path="/features" element={<Navigate to="/about" replace />} />
-      <Route path="/driver-app" element={<Navigate to="/driver/login" replace />} />
-      <Route path="/yard-management" element={<Navigate to="/" replace />} />
-      <Route path="/load-board" element={<Navigate to="/" replace />} />
-      <Route path="/for-brokers" element={<Navigate to="/" replace />} />
-      <Route path="/for-fleets" element={<Navigate to="/" replace />} />
-      <Route path="/fleet-owners" element={<Navigate to="/" replace />} />
-      <Route path="/compare" element={<Navigate to="/" replace />} />
-      <Route path="/start-trial" element={<Navigate to="/contact" replace />} />
-      <Route path="/owner-operator-software" element={<Navigate to="/" replace />} />
       <Route path="/jobs" element={<Navigate to="/contact" replace />} />
       <Route path="/jobs/:slug" element={<Navigate to="/contact" replace />} />
-      <Route path="/materials" element={<Navigate to="/" replace />} />
-      <Route path="/system-manual" element={<Navigate to="/" replace />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
 };
 
-
 function App() {
-
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
@@ -250,7 +105,7 @@ function App() {
         <Toaster />
       </QueryClientProvider>
     </AuthProvider>
-  )
+  );
 }
 
-export default App
+export default App;

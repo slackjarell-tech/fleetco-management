@@ -45,6 +45,23 @@ const PRIVILEGED_ROLES = new Set(['owner', 'executive', 'fleet_manager', 'fleet_
 
 const APP_URL = process.env.PUBLIC_APP_URL || 'https://fleetcomanagement.org';
 
+/** Only allow http(s) apply links — reject javascript:/data:/etc. */
+export function sanitizeExternalApplyUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function isGjRentalsBrand() {
+  return process.env.PRODUCT_BRAND === 'gj-rentals';
+}
+
 function canManageHiring(user) {
   if (!user) return false;
   if (isInternalRole(user.role)) return true;
@@ -164,6 +181,17 @@ function buildDashboard(user, ctx) {
 }
 
 export function registerJobBoardRoutes(app, requireAuth) {
+  const publicJobsDisabled = (_req, res) => {
+    res.status(404).json({ error: 'Public job board is not available for this product.' });
+  };
+
+  // GJ Rentals PMS demo does not ship a public hiring board.
+  if (isGjRentalsBrand()) {
+    app.get('/api/public/jobs/meta', publicJobsDisabled);
+    app.get('/api/public/jobs', publicJobsDisabled);
+    app.get('/api/public/jobs/:slug', publicJobsDisabled);
+    app.post('/api/public/jobs/:slug/apply', publicJobsDisabled);
+  } else {
   app.get('/api/public/jobs/meta', (_req, res) => {
     res.json({
       categories: JOB_CATEGORIES,
@@ -189,7 +217,9 @@ export function registerJobBoardRoutes(app, requireAuth) {
     if (!job || job.status !== 'open') {
       return res.status(404).json({ error: 'Job not found or no longer accepting applications' });
     }
-    res.json(enrichPublicJob(job));
+    const enriched = enrichPublicJob(job);
+    enriched.external_apply_url = sanitizeExternalApplyUrl(enriched.external_apply_url);
+    res.json(enriched);
   });
 
   app.post('/api/public/jobs/:slug/apply', async (req, res) => {
@@ -265,6 +295,7 @@ export function registerJobBoardRoutes(app, requireAuth) {
       res.status(500).json({ error: err.message || 'Application failed' });
     }
   });
+  } // end non-GJ public job routes
 
   app.get('/api/job-board/dashboard', requireAuth, (req, res) => {
     if (!canManageHiring(req.user)) {
@@ -323,7 +354,7 @@ export function registerJobBoardRoutes(app, requireAuth) {
       home_time: body.home_time?.trim() || null,
       equipment_type: body.equipment_type?.trim() || null,
       contact_email: body.contact_email?.trim() || null,
-      external_apply_url: body.external_apply_url?.trim() || null,
+      external_apply_url: sanitizeExternalApplyUrl(body.external_apply_url),
       is_featured: !!body.is_featured,
       status,
       application_count: 0,
@@ -352,6 +383,9 @@ export function registerJobBoardRoutes(app, requireAuth) {
     delete patch.id;
     delete patch.customer_id;
     delete patch.application_count;
+    if (Object.prototype.hasOwnProperty.call(patch, 'external_apply_url')) {
+      patch.external_apply_url = sanitizeExternalApplyUrl(patch.external_apply_url);
+    }
 
     if (patch.status === 'open' && !posting.published_at) {
       patch.published_at = nowIso();
