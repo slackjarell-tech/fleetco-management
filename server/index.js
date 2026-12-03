@@ -1270,6 +1270,16 @@ app.post('/api/billing/checkout-session', requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/billing/upgrade-units', requireAuth, async (req, res) => {
+  try {
+    const { upgradeCustomerLicensedUnits } = await import('./stripeBilling.js');
+    const result = await upgradeCustomerLicensedUnits(req.body, req.user);
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
 app.post('/api/billing/portal-session', requireAuth, async (req, res) => {
   try {
     const { createStripePortalSession } = await import('./stripeBilling.js');

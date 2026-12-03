@@ -111,7 +111,7 @@ export async function runInternalMarketingAssistant(user, userMessage) {
     };
   }
 
-  if (/pricing|how much|cost per unit|\$35/.test(lower)) {
+  if (/pricing|how much|cost per unit|\$50/.test(lower)) {
     return {
       handled: true,
       mode: 'internal',

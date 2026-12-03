@@ -160,7 +160,7 @@ export default function MarketingMaterials() {
                 <h3 className="font-black text-xs text-slate-900 mb-3 uppercase tracking-wide">Service Plans</h3>
                 <div className="space-y-3">
                   {[
-                    { name: 'Per Unit', price: '$35/unit/mo', features: ['Full portal', 'Driver app', 'Fuel & maintenance', 'Load board', 'Payroll & compliance'] },
+                    { name: 'Per Unit', price: '$50/unit/mo', features: ['Full portal', 'Driver app', 'Fuel & maintenance', 'Load board', 'Payroll & compliance'] },
                     { name: 'Enterprise', price: 'Custom pricing', priceSub: 'Quote on request', features: ['Unlimited vehicles', 'Full platform access', 'Custom integrations', 'Dedicated support', 'Multi-customer portal', 'Executive dashboard'] },
                   ].map(({ name, price, features }) => (
                     <div key={name} className="border border-slate-200 rounded-lg p-2.5">

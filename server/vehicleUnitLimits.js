@@ -2,7 +2,12 @@
  * Licensed vehicle slots (customer.fleet_size + extra_licensed_units) and VIN reuse audit.
  */
 import { createEntity, getEntity, listEntities } from './db.js';
-import { canProvisionCustomers, isFleetCoEmployeeRole, unitCountFromCustomer } from './roles.js';
+import {
+  canProvisionCustomers,
+  isFleetCoEmployeeRole,
+  STARTER_UNIT_COUNT,
+  unitCountFromCustomer,
+} from './roles.js';
 
 /** Statuses that do not count against the customer's licensed unit limit */
 export const NON_BILLABLE_VEHICLE_STATUSES = new Set(['inactive', 'sold', 'retired']);
@@ -22,7 +27,7 @@ export function vehicleCustomerId(vehicle) {
 }
 
 export function licensedUnitLimit(customer) {
-  if (!customer) return 1;
+  if (!customer) return STARTER_UNIT_COUNT;
   const base = unitCountFromCustomer(customer);
   const extra = Number(customer.extra_licensed_units);
   return base + (Number.isFinite(extra) && extra > 0 ? Math.round(extra) : 0);
@@ -164,7 +169,8 @@ export function assertVehicleUnitCompliance({
       });
       throw new Error(
         `Licensed unit limit reached (${inUse} of ${limit} in use). ` +
-          'Contact FleetCo to add units to your subscription before adding or reactivating vehicles.',
+          `Starter includes ${STARTER_UNIT_COUNT} units at $50/unit/mo. ` +
+          'Open Subscription billing to pay for additional units before adding or reactivating vehicles.',
       );
     }
   }
@@ -194,7 +200,7 @@ export function assertVehicleUnitCompliance({
           notes: 'VIN previously removed; add licensed units to restore this asset',
         });
         throw new Error(
-          `This VIN was previously removed from your fleet. To add it again, contact FleetCo to purchase an additional licensed unit.`,
+          `This VIN was previously removed from your fleet. Pay for an additional licensed unit on Subscription billing before restoring it.`,
         );
       }
       logVehicleVinEvent({

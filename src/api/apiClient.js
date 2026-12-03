@@ -418,6 +418,9 @@ const billing = {
   createCheckoutSession(body) {
     return apiFetch('/billing/checkout-session', { method: 'POST', body: JSON.stringify(body) });
   },
+  upgradeUnits(body) {
+    return apiFetch('/billing/upgrade-units', { method: 'POST', body: JSON.stringify(body) });
+  },
   createPortalSession() {
     return apiFetch('/billing/portal-session', { method: 'POST', body: JSON.stringify({}) });
   },

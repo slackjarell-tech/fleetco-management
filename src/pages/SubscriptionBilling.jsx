@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button';
 import {
   DEFAULT_SUBSCRIPTION_PLAN,
   PRICE_PER_UNIT_MONTHLY,
+  STARTER_UNIT_COUNT,
   YEARLY_DISCOUNT_PERCENT,
-  subscriptionAmount,
   formatPrice,
   pricingSummary,
   unitCountFromCustomer,
@@ -26,6 +26,7 @@ export default function SubscriptionBilling() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [billingTerm, setBillingTerm] = useState('monthly');
+  const [unitPicker, setUnitPicker] = useState(STARTER_UNIT_COUNT);
   const [connectStatus, setConnectStatus] = useState(null);
 
   const load = async () => {
@@ -36,6 +37,8 @@ export default function SubscriptionBilling() {
       if (u?.customer_id) {
         const data = await api.billing.getStatus();
         setBilling(data);
+        const licensed = unitCountFromCustomer(data?.customer || { fleet_size: STARTER_UNIT_COUNT });
+        setUnitPicker(Math.max(licensed, STARTER_UNIT_COUNT));
         if (!isFreightBroker(u)) {
           try {
             const cs = await api.functions.invoke('getCarrierConnectStatus', {});
@@ -106,8 +109,27 @@ export default function SubscriptionBilling() {
     setBusy('checkout');
     setError('');
     const customer = billing?.customer;
-    const units = unitCountFromCustomer(customer || { fleet_size: 1 });
+    const currentUnits = unitCountFromCustomer(customer || { fleet_size: STARTER_UNIT_COUNT });
+    const units = Math.max(unitPicker, STARTER_UNIT_COUNT);
     try {
+      if (customer?.stripe_subscription_id && units > currentUnits) {
+        const result = await api.billing.upgradeUnits({
+          unitCount: units,
+          billingTerm,
+        });
+        if (result?.url) {
+          window.location.href = result.url;
+          return;
+        }
+        if (result?.success) {
+          setMessage(result.message || `Licensed units updated to ${units}.`);
+          await load();
+          return;
+        }
+        setError(result?.message || 'Upgrade unavailable');
+        return;
+      }
+
       const result = await api.billing.createCheckoutSession({
         planName: DEFAULT_SUBSCRIPTION_PLAN,
         billingTerm,
@@ -336,23 +358,44 @@ export default function SubscriptionBilling() {
           </div>
 
           {(() => {
-            const units = unitCountFromCustomer(c || { fleet_size: 1 });
+            const currentUnits = unitCountFromCustomer(c || { fleet_size: STARTER_UNIT_COUNT });
+            const units = Math.max(unitPicker, STARTER_UNIT_COUNT);
             const summary = pricingSummary(units, billingTerm);
+            const isUpgrade = !!c?.stripe_subscription_id && units > currentUnits;
             return (
               <div className="border border-slate-200 rounded-2xl p-5 bg-white space-y-4">
                 <div>
                   <h2 className="font-black text-lg">Per-unit subscription</h2>
                   <p className="text-sm text-slate-500 mt-1">
-                    {formatPrice(PRICE_PER_UNIT_MONTHLY)}/unit/mo · {units} unit{units !== 1 ? 's' : ''} licensed on your account
+                    {formatPrice(PRICE_PER_UNIT_MONTHLY)}/unit/mo · starter includes {STARTER_UNIT_COUNT} units
+                    ({formatPrice(PRICE_PER_UNIT_MONTHLY * STARTER_UNIT_COUNT)}/mo). Pay before adding more vehicles.
                   </p>
                   {billing?.vehicle_units && (
                     <p className={`text-xs mt-2 font-semibold ${billing.vehicle_units.overLimit ? 'text-red-600' : 'text-slate-600'}`}>
                       Portal fleet in use: {billing.vehicle_units.inUse} / {billing.vehicle_units.limit} active units
                       {billing.vehicle_units.remaining > 0
                         ? ` (${billing.vehicle_units.remaining} slot${billing.vehicle_units.remaining === 1 ? '' : 's'} available)`
-                        : ' — at limit; contact FleetCo to add units'}
+                        : ' — at limit; increase licensed units below to unlock more'}
                     </p>
                   )}
+                </div>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-2">
+                    Licensed units
+                  </label>
+                  <input
+                    type="range"
+                    min={STARTER_UNIT_COUNT}
+                    max={100}
+                    value={units}
+                    onChange={(e) => setUnitPicker(Number(e.target.value))}
+                    className="w-full accent-amber-500"
+                  />
+                  <div className="flex justify-between text-xs text-slate-500 mt-1">
+                    <span>{STARTER_UNIT_COUNT} starter</span>
+                    <span className="font-bold text-slate-800">{units} units</span>
+                    <span>100</span>
+                  </div>
                 </div>
                 <p className="text-2xl font-black text-amber-600">
                   {formatPrice(summary.amountDue)}
@@ -365,10 +408,18 @@ export default function SubscriptionBilling() {
                 )}
                 <Button
                   className="w-full bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold"
-                  disabled={!!busy}
+                  disabled={!!busy || (c?.stripe_subscription_id && units <= currentUnits)}
                   onClick={startCheckout}
                 >
-                  {busy === 'checkout' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Subscribe with Stripe'}
+                  {busy === 'checkout' ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : isUpgrade ? (
+                    `Pay to unlock ${units} units`
+                  ) : c?.stripe_subscription_id ? (
+                    'Select more units to upgrade'
+                  ) : (
+                    `Subscribe · ${units} units`
+                  )}
                 </Button>
               </div>
             );

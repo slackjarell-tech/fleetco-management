@@ -17,7 +17,7 @@ export default function CustomerModal({ customer, fleetManagers, fleetCoordinato
   const [form, setForm] = useState(customer || {
     company_name: '', contact_name: '', email: '', phone: '',
     address: '', city: '', state: '', zip: '',
-    mc_number: '', dot_number: '', fleet_size: '1',
+    mc_number: '', dot_number: '', fleet_size: '5',
     status: 'prospect', assigned_manager_id: '', assigned_coordinator_id: '', notes: ''
   });
   const [subscriptionTerm, setSubscriptionTerm] = useState('monthly');
@@ -128,7 +128,7 @@ export default function CustomerModal({ customer, fleetManagers, fleetCoordinato
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Licensed units (billing)</label>
-                <input type="number" min={1} value={form.fleet_size} onChange={e => set('fleet_size', e.target.value)}
+                <input type="number" min={5} value={form.fleet_size} onChange={e => set('fleet_size', e.target.value)}
                   placeholder="Paid truck + trailer slots" className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
                 <p className="text-[11px] text-slate-500 mt-1">Active vehicles/trailers in the portal cannot exceed this count unless you add extra units below.</p>
               </div>
