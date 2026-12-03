@@ -81,6 +81,7 @@ const PURGE_ENTITY_TYPES = new Set([
   'MarketingDailyDigest',
   'TimeClockEntry',
   'Inquiry',
+  'PaymentReminder',
 ]);
 
 const KEEP_ENTITY_TYPES = new Set([
