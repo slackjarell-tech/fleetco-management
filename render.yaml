@@ -76,6 +76,11 @@ services:
         sync: false
       - key: OWNER_FORCE_PASSWORD_RESET
         sync: false
+      # Protected personal demo portal (slackjarell@gmail.com) — never purged
+      - key: REVIEW_DEMO_PASSWORD
+        sync: false
+      - key: REVIEW_DEMO_FORCE_PASSWORD_RESET
+        sync: false
       # Live video — LiveKit Cloud (cloud.livekit.io) for WebRTC streaming + 15-day recordings
       - key: LIVEKIT_URL
         sync: false
