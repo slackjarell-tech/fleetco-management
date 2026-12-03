@@ -3,12 +3,12 @@ import { Link, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Home } from 'lucide-react';
 import FleetcoLogo from '@/components/home/FleetcoLogo';
-import PortalLoginForm from '@/components/auth/PortalLoginForm';
+import SandboxDemoEntry from '@/components/auth/SandboxDemoEntry';
 import PageMeta from '@/components/home/PageMeta';
 import { HOME_IMAGES } from '@/lib/homeImages';
 import { initDriverBackgroundSupport } from '@/lib/driverBackground';
 
-/** Resident / tenant sign-in */
+/** Resident / tenant entry — sandbox one-click only (no password form). */
 export default function DriverLogin() {
   useEffect(() => {
     initDriverBackgroundSupport();
@@ -17,8 +17,8 @@ export default function DriverLogin() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2 font-body">
       <PageMeta
-        title="Resident sign in"
-        description="Sign in to GJ Rentals as a resident for maintenance requests, messaging, and home updates."
+        title="Tenant portal"
+        description="Open the GJ Rentals tenant demo portal for maintenance requests, messaging, and home updates."
         path="/driver/login"
       />
 
@@ -55,17 +55,15 @@ export default function DriverLogin() {
               <span className="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-[var(--gj-fog)] text-[var(--gj-sage)]">
                 <Home className="w-5 h-5" />
               </span>
-              <h1 className="font-display text-3xl font-extrabold text-[var(--gj-ink)] tracking-tight">Resident sign in</h1>
+              <h1 className="font-display text-3xl font-extrabold text-[var(--gj-ink)] tracking-tight">Tenant portal</h1>
             </div>
-            <p className="text-[var(--gj-ink)]/60 text-sm mb-8">Residents — work orders, messages, and unit activity.</p>
+            <p className="text-[var(--gj-ink)]/60 text-sm mb-8">One-click demo entry for this sandbox.</p>
 
             <div className="bg-white/90 border border-[var(--gj-ink)]/10 rounded-sm p-6 sm:p-8">
-              <PortalLoginForm
-                variant="light"
-                submitLabel="Sign in as resident"
-                driverMode
-                demoRole="tenant"
-                demoLabel="Use demo tenant email"
+              <SandboxDemoEntry
+                tone="light"
+                roles={['tenant']}
+                heading="Enter the resident demo"
               />
             </div>
 

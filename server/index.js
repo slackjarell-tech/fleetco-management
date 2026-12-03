@@ -600,11 +600,16 @@ app.post('/api/auth/reset-password', (req, res) => {
 
 // Public settings (replaces Base44 public-settings check)
 app.get('/api/public-settings', (_req, res) => {
+  const sandboxDemo =
+    process.env.GJ_RENTALS_SANDBOX === 'true'
+    && process.env.PRODUCT_BRAND === 'gj-rentals';
   res.json({
     id: 'fleet-pulse',
     public_settings: {
       auth_required: false,
       site: getSiteSettings(),
+      /** When true, UI may show one-click buttons that still use /api/auth/login. */
+      sandbox_demo: sandboxDemo,
     },
   });
 });

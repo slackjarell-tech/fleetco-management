@@ -52,17 +52,17 @@ export default function HeroSection() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.52 }}
         >
-          <Link
-            to="/contact"
+          <a
+            href="#portal"
             className="inline-flex justify-center items-center bg-[var(--gj-glow)] hover:bg-white text-[var(--gj-ink)] font-semibold text-base px-8 py-3.5 rounded-full transition-colors"
           >
-            Find a home
-          </Link>
+            Try demo portals
+          </a>
           <Link
-            to="/driver/login"
+            to="/contact"
             className="inline-flex justify-center items-center border border-white/50 hover:border-white text-white font-semibold text-base px-8 py-3.5 rounded-full transition-colors"
           >
-            Resident portal
+            Find a home
           </Link>
         </motion.div>
       </div>

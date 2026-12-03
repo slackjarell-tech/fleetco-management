@@ -39,6 +39,10 @@ function generatePassword() {
  * @param {{ required?: boolean }} [opts]
  * @returns {string|null}
  */
+function isGjRentalsSandbox() {
+  return process.env.GJ_RENTALS_SANDBOX === 'true' && process.env.PRODUCT_BRAND === 'gj-rentals';
+}
+
 export function resolveSecretPassword(key, opts = {}) {
   const fromEnv = process.env[key]?.trim();
   if (fromEnv) return fromEnv;
@@ -52,6 +56,15 @@ export function resolveSecretPassword(key, opts = {}) {
 
   const existing = loadGenerated();
   if (existing[key]) return existing[key];
+
+  // GJ Rentals sandbox tryout: pin DEMO_DRIVER_PASSWORD so one-click UI can
+  // complete a normal /api/auth/login without Cursor Secrets. Never used outside sandbox.
+  if (key === 'DEMO_DRIVER_PASSWORD' && isGjRentalsSandbox()) {
+    const pinned = 'Temp1234';
+    saveGenerated({ ...existing, [key]: pinned });
+    console.log('[seed] GJ Rentals sandbox DEMO_DRIVER_PASSWORD pinned for tryout login');
+    return pinned;
+  }
 
   const next = { ...existing, [key]: generatePassword() };
   saveGenerated(next);

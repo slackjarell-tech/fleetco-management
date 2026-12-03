@@ -5,6 +5,7 @@ import HeroSection from '@/components/home/HeroSection';
 import FooterSection from '@/components/home/FooterSection';
 import NavBar from '@/components/home/NavBar';
 import PageMeta from '@/components/home/PageMeta';
+import SandboxDemoEntry from '@/components/auth/SandboxDemoEntry';
 import { HOME_IMAGES } from '@/lib/homeImages';
 
 export default function Home() {
@@ -80,25 +81,17 @@ export default function Home() {
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
           >
-            Your home, one login away
+            Your home, one click away
           </motion.h2>
-          <p className="text-white/90 text-lg leading-relaxed mb-10 max-w-md mx-auto">
-            Residents request maintenance and message the property team. Staff keep units and work orders moving.
+          <p className="text-white/90 text-lg leading-relaxed mb-8 max-w-md mx-auto">
+            Jump straight into a sandbox portal — property manager, tenant, or maintenance tech.
           </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link
-              to="/driver/login"
-              className="inline-flex justify-center bg-[var(--gj-glow)] hover:bg-white text-[var(--gj-ink)] font-semibold px-7 py-3.5 rounded-full transition-colors"
-            >
-              Resident portal
-            </Link>
-            <Link
-              to="/login"
-              className="inline-flex justify-center border-2 border-white/70 hover:border-white hover:bg-white/10 text-white font-semibold px-7 py-3.5 rounded-full transition-colors"
-            >
-              Staff portal
-            </Link>
-          </div>
+          <SandboxDemoEntry
+            tone="dark"
+            roles={['property_manager', 'tenant', 'tech']}
+            heading=""
+            className="max-w-sm mx-auto"
+          />
         </div>
       </section>
 

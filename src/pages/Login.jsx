@@ -2,11 +2,11 @@ import React from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import FleetcoLogo from '@/components/home/FleetcoLogo';
-import PortalLoginForm from '@/components/auth/PortalLoginForm';
+import SandboxDemoEntry from '@/components/auth/SandboxDemoEntry';
 import PageMeta from '@/components/home/PageMeta';
 import { HOME_IMAGES } from '@/lib/homeImages';
 
-/** Staff portal — property managers & maintenance techs */
+/** Staff portal entry — sandbox one-click only (no password form). */
 export default function Login() {
   const [searchParams] = useSearchParams();
   if (searchParams.get('app') === 'driver') {
@@ -16,8 +16,8 @@ export default function Login() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2 font-body">
       <PageMeta
-        title="Staff sign in"
-        description="Sign in to the GJ Rentals staff portal for property managers and maintenance techs."
+        title="Staff portal"
+        description="Open the GJ Rentals staff demo portal for property managers and maintenance techs."
         path="/login"
       />
 
@@ -45,22 +45,21 @@ export default function Login() {
           </Link>
 
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
-            <h1 className="font-display text-3xl font-extrabold text-[var(--gj-ink)] tracking-tight mb-2">Staff sign in</h1>
-            <p className="text-[var(--gj-ink)]/60 text-sm mb-8 font-body">Property managers and maintenance techs.</p>
+            <h1 className="font-display text-3xl font-extrabold text-[var(--gj-ink)] tracking-tight mb-2">Staff portal</h1>
+            <p className="text-[var(--gj-ink)]/60 text-sm mb-8 font-body">One-click demo entry for this sandbox.</p>
 
             <div className="bg-white/90 border border-[var(--gj-ink)]/10 rounded-sm p-6 sm:p-8">
-              <PortalLoginForm
-                variant="light"
-                submitLabel="Sign in"
-                demoRole="property_manager"
-                demoLabel="Use demo property manager email"
+              <SandboxDemoEntry
+                tone="light"
+                roles={['property_manager', 'tech']}
+                heading="Choose a staff demo role"
               />
             </div>
 
             <p className="text-center text-sm text-[var(--gj-ink)]/55 mt-6">
               Resident?{' '}
               <Link to="/driver/login" className="text-[var(--gj-sage)] font-display font-semibold hover:underline">
-                Resident portal
+                Tenant portal
               </Link>
               {' · '}
               <Link to="/" className="hover:underline">
