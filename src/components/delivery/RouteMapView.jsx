@@ -6,7 +6,7 @@ import { api } from '@/api/apiClient';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
-  OSM_TILES, fixLeafletDefaultIcons, fetchOsrmRoute, buildNavigationUrl,
+  OSM_TILES, fixLeafletDefaultIcons, buildNavigationUrl,
   buildMultiStopDirectionsUrl, DEFAULT_MAP_CENTER,
 } from '@/lib/fleetMaps';
 
@@ -37,11 +37,15 @@ function buildDirectionsUrl(stops) {
   return buildMultiStopDirectionsUrl(stops);
 }
 
-export default function RouteMapView({ route, stops: initialStops, driver, onClose }) {
+export default function RouteMapView({ route, stops: initialStops, driver, onClose, embedded = false, compact = false }) {
   const [stops, setStops] = useState(initialStops);
   const [geocoding, setGeocoding] = useState(false);
   const [geoMessage, setGeoMessage] = useState('');
   const [activeDrivers, setActiveDrivers] = useState([]);
+
+  useEffect(() => {
+    setStops(initialStops || []);
+  }, [initialStops, route?.id]);
 
   const sorted = useMemo(() => [...stops].sort((a, b) => (a.sequence || 0) - (b.sequence || 0)), [stops]);
   const pinned = sorted.filter((s) => s.lat != null && s.lng != null);
@@ -83,78 +87,88 @@ export default function RouteMapView({ route, stops: initialStops, driver, onClo
     }
   }, [route.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-900 rounded-t-2xl flex-shrink-0">
-          <div>
-            <div className="text-white font-black">{route.route_name}</div>
-            <div className="text-slate-400 text-xs mt-0.5">
-              {route.route_date} · {driver?.full_name || 'Unassigned'} · {sorted.length} stops · {pinned.length} mapped
-            </div>
+  const mapHeight = embedded ? (compact ? 280 : 360) : 320;
+
+  const mapBody = (
+    <>
+      <div className={`flex items-center justify-between px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-900 ${embedded ? 'rounded-t-xl' : 'rounded-t-2xl'} flex-shrink-0`}>
+        <div>
+          <div className="text-white font-black text-sm sm:text-base">{route.route_name}</div>
+          <div className="text-slate-400 text-xs mt-0.5">
+            {route.route_date} · {driver?.full_name || 'Unassigned'} · {sorted.length} stops · {pinned.length} mapped
           </div>
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" disabled={geocoding} onClick={refreshGeocode}
-              className="text-xs border-slate-600 text-slate-200">
-              <MapPin className="w-3.5 h-3.5 mr-1" /> {geocoding ? 'Mapping…' : 'Refresh pins'}
-            </Button>
-            {directionsUrl && (
-              <a href={directionsUrl} target="_blank" rel="noopener noreferrer">
-                <Button size="sm" className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-xs gap-1">
-                  <Navigation className="w-3.5 h-3.5" /> Directions
-                </Button>
-              </a>
-            )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" disabled={geocoding} onClick={refreshGeocode}
+            className="text-xs border-slate-600 text-slate-200">
+            <MapPin className="w-3.5 h-3.5 mr-1" /> {geocoding ? 'Mapping…' : 'Refresh pins'}
+          </Button>
+          {directionsUrl && (
+            <a href={directionsUrl} target="_blank" rel="noopener noreferrer">
+              <Button size="sm" className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-xs gap-1">
+                <Navigation className="w-3.5 h-3.5" /> Directions
+              </Button>
+            </a>
+          )}
+          {!embedded && onClose ? (
             <Button size="icon" variant="ghost" onClick={onClose} className="text-slate-400 hover:text-white">
               <X className="w-5 h-5" />
             </Button>
-          </div>
+          ) : null}
         </div>
+      </div>
 
-        {geoMessage && (
-          <div className="px-4 py-2 text-xs bg-slate-50 text-slate-600 border-b border-slate-100">{geoMessage}</div>
-        )}
+      {geoMessage && (
+        <div className="px-4 py-2 text-xs bg-slate-50 text-slate-600 border-b border-slate-100">{geoMessage}</div>
+      )}
 
-        <div className="flex-1 overflow-hidden min-h-0" style={{ minHeight: 320 }}>
-          <MapContainer center={center} zoom={10} style={{ height: '100%', width: '100%', minHeight: 320 }} scrollWheelZoom>
-            <TileLayer attribution={OSM_TILES.attribution} url={OSM_TILES.url} maxZoom={OSM_TILES.maxZoom} />
-            {line.length > 1 && <Polyline positions={line} pathOptions={{ color: '#f59e0b', weight: 3, opacity: 0.75 }} />}
-            {pinned.length > 0 && <FitBounds points={line} />}
+      <div className="flex-1 overflow-hidden min-h-0" style={{ minHeight: mapHeight }}>
+        <MapContainer
+          key={`map-${route.id}-${pinned.length}`}
+          center={center}
+          zoom={10}
+          style={{ height: '100%', width: '100%', minHeight: mapHeight }}
+          scrollWheelZoom
+        >
+          <TileLayer attribution={OSM_TILES.attribution} url={OSM_TILES.url} maxZoom={OSM_TILES.maxZoom} />
+          {line.length > 1 && <Polyline positions={line} pathOptions={{ color: '#f59e0b', weight: 3, opacity: 0.75 }} />}
+          {pinned.length > 0 && <FitBounds points={line} />}
 
-            {sorted.map((stop, i) => {
-              if (stop.lat == null || stop.lng == null) return null;
-              const done = stop.status === 'delivered' || stop.status === 'failed';
-              const fullAddr = [stop.address, stop.city, stop.state, stop.zip].filter(Boolean).join(', ');
-              return (
-                <Marker key={stop.id} position={[stop.lat, stop.lng]} icon={numberedIcon(i + 1, done)}>
-                  <Popup>
-                    <div className="text-sm font-bold">{stop.recipient_name}</div>
-                    <div className="text-xs text-slate-600">{fullAddr}</div>
-                    {stop.tracking_number && <div className="text-[10px] font-mono text-slate-400">#{stop.tracking_number}</div>}
-                  </Popup>
-                </Marker>
-              );
-            })}
+          {sorted.map((stop, i) => {
+            if (stop.lat == null || stop.lng == null) return null;
+            const done = stop.status === 'delivered' || stop.status === 'failed';
+            const fullAddr = [stop.address, stop.city, stop.state, stop.zip].filter(Boolean).join(', ');
+            return (
+              <Marker key={stop.id} position={[stop.lat, stop.lng]} icon={numberedIcon(i + 1, done)}>
+                <Popup>
+                  <div className="text-sm font-bold">{stop.recipient_name}</div>
+                  <div className="text-xs text-slate-600">{fullAddr}</div>
+                  {stop.tracking_number && <div className="text-[10px] font-mono text-slate-400">#{stop.tracking_number}</div>}
+                </Popup>
+              </Marker>
+            );
+          })}
 
-            {activeDrivers.map((d) => {
-              const driverIcon = L.divIcon({
-                html: '<div style="background:#3b82f6;width:16px;height:16px;border-radius:50%;border:2px solid white;box-shadow:0 2px 8px rgba(59,130,246,0.6)"></div>',
-                className: '',
-                iconSize: [16, 16],
-                iconAnchor: [8, 8],
-              });
-              return (
-                <Marker key={`driver-${d.user_id}`} position={[d.lat, d.lng]} icon={driverIcon}>
-                  <Popup>
-                    <div className="text-sm font-bold">{d.user_name}</div>
-                    <div className="text-xs text-blue-600 mt-1">Live GPS</div>
-                  </Popup>
-                </Marker>
-              );
-            })}
-          </MapContainer>
-        </div>
+          {activeDrivers.map((d) => {
+            const driverIcon = L.divIcon({
+              html: '<div style="background:#3b82f6;width:16px;height:16px;border-radius:50%;border:2px solid white;box-shadow:0 2px 8px rgba(59,130,246,0.6)"></div>',
+              className: '',
+              iconSize: [16, 16],
+              iconAnchor: [8, 8],
+            });
+            return (
+              <Marker key={`driver-${d.user_id}`} position={[d.lat, d.lng]} icon={driverIcon}>
+                <Popup>
+                  <div className="text-sm font-bold">{d.user_name}</div>
+                  <div className="text-xs text-blue-600 mt-1">Live GPS</div>
+                </Popup>
+              </Marker>
+            );
+          })}
+        </MapContainer>
+      </div>
 
+      {!compact && (
         <div className="flex-shrink-0 border-t border-slate-200">
           <div className="px-4 py-2 bg-slate-50 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
             Stops — open directions per stop (OpenStreetMap / device maps)
@@ -191,6 +205,22 @@ export default function RouteMapView({ route, stops: initialStops, driver, onClo
             })}
           </div>
         </div>
+      )}
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col h-full min-h-[360px]">
+        {mapBody}
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col">
+        {mapBody}
       </div>
     </div>
   );

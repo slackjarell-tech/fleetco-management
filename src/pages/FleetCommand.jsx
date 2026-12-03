@@ -5,21 +5,15 @@ import {
   Plus, Map, CheckCircle2, Clock, Truck, ListOrdered, Filter, Route as RouteIcon, MapPin,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import RouteCard from '@/components/delivery/RouteCard';
 import RouteModal from '@/components/delivery/RouteModal';
 import RouteStopsPanel from '@/components/delivery/RouteStopsPanel';
 import DeliveryFleetSettings from '@/components/delivery/DeliveryFleetSettings';
 import BulkManifestImport from '@/components/delivery/BulkManifestImport';
-import { MILE_SEGMENTS, modeLabel, segmentLabel, modesForSegment } from '@/lib/fleetCommandModes';
+import FleetCommandHealthBar from '@/components/delivery/FleetCommandHealthBar';
+import FleetCommandAssignmentBoard from '@/components/delivery/FleetCommandAssignmentBoard';
+import { MILE_SEGMENTS, modesForSegment } from '@/lib/fleetCommandModes';
 import { isCustomerPortalUser } from '@/lib/customerRoles';
 import { isInternalRole } from '@/lib/roles';
-
-const STATUS_COLORS = {
-  pending: 'bg-slate-100 text-slate-600',
-  in_progress: 'bg-blue-100 text-blue-700',
-  completed: 'bg-green-100 text-green-700',
-  cancelled: 'bg-red-100 text-red-600',
-};
 
 export default function FleetCommand() {
   const [user, setUser] = useState(null);
@@ -31,6 +25,7 @@ export default function FleetCommand() {
   const [showModal, setShowModal] = useState(false);
   const [editRoute, setEditRoute] = useState(null);
   const [viewRoute, setViewRoute] = useState(null);
+  const [selectedRouteId, setSelectedRouteId] = useState(null);
   const [showManifestImport, setShowManifestImport] = useState(false);
   const [filterDate, setFilterDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [filterSegment, setFilterSegment] = useState('all');
@@ -60,9 +55,11 @@ export default function FleetCommand() {
     if (editRoute) {
       const updated = await api.entities.DeliveryRoute.update(editRoute.id, payload);
       setRoutes((prev) => prev.map((r) => (r.id === editRoute.id ? updated : r)));
+      setSelectedRouteId(updated.id);
     } else {
       const created = await api.entities.DeliveryRoute.create(payload);
       setRoutes((prev) => [created, ...prev]);
+      setSelectedRouteId(created.id);
     }
     setShowModal(false);
     setEditRoute(null);
@@ -72,6 +69,8 @@ export default function FleetCommand() {
     if (!confirm('Delete this route and all its stops?')) return;
     await api.entities.DeliveryRoute.delete(id);
     setRoutes((prev) => prev.filter((r) => r.id !== id));
+    if (selectedRouteId === id) setSelectedRouteId(null);
+    if (viewRoute?.id === id) setViewRoute(null);
   };
 
   const getDriver = (id) => users.find((u) => u.id === id);
@@ -84,6 +83,16 @@ export default function FleetCommand() {
     if (filterMode !== 'all' && (r.transport_mode || '') !== filterMode) return false;
     return true;
   }), [routes, filterDate, filterSegment, filterMode]);
+
+  useEffect(() => {
+    if (!filteredRoutes.length) {
+      setSelectedRouteId(null);
+      return;
+    }
+    if (!selectedRouteId || !filteredRoutes.some((r) => r.id === selectedRouteId)) {
+      setSelectedRouteId(filteredRoutes[0].id);
+    }
+  }, [filteredRoutes, selectedRouteId]);
 
   const modeOptions = useMemo(() => modesForSegment(filterSegment), [filterSegment]);
   const portal = isCustomerPortalUser(user);
@@ -122,8 +131,8 @@ export default function FleetCommand() {
               <Map className="w-7 h-7 text-amber-400" /> Fleet Command
             </h1>
             <p className="text-slate-300 text-sm mt-1 max-w-2xl">
-              Create routes, assign drivers, import manifests, and track stops
-              {portal ? ' for your fleet only.' : ' across every customer account.'}
+              Ops board for routes, manifests, and stop health
+              {portal ? ' — scoped to your fleet.' : ' across every customer account.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -163,6 +172,12 @@ export default function FleetCommand() {
           ))}
         </div>
       </div>
+
+      <FleetCommandHealthBar
+        routes={filteredRoutes}
+        stops={stops}
+        getRouteStops={getRouteStops}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Link to="/portal/route-builder" className="rounded-xl border border-slate-200 bg-white p-4 hover:border-amber-300 hover:shadow-sm transition">
@@ -238,31 +253,17 @@ export default function FleetCommand() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredRoutes.map((route) => (
-            <div key={route.id} className="space-y-2">
-              <RouteCard
-                route={route}
-                stops={getRouteStops(route.id)}
-                driver={getDriver(route.driver_id)}
-                vehicle={getVehicle(route.vehicle_id)}
-                onView={() => setViewRoute(route)}
-                onEdit={() => { setEditRoute(route); setShowModal(true); }}
-                onDelete={() => handleDeleteRoute(route.id)}
-              />
-              <div className="flex flex-wrap gap-2 px-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full bg-slate-100 text-slate-600">
-                  {segmentLabel(route.mile_segment || 'last_mile')}
-                </span>
-                {route.transport_mode ? (
-                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${STATUS_COLORS.pending}`}>
-                    {modeLabel(route.transport_mode)}
-                  </span>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </div>
+        <FleetCommandAssignmentBoard
+          routes={filteredRoutes}
+          getRouteStops={getRouteStops}
+          getDriver={getDriver}
+          getVehicle={getVehicle}
+          selectedRouteId={selectedRouteId}
+          onSelectRoute={(route) => setSelectedRouteId(route.id)}
+          onEditRoute={(route) => { setEditRoute(route); setShowModal(true); }}
+          onDeleteRoute={handleDeleteRoute}
+          onManageStops={(route) => setViewRoute(route)}
+        />
       )}
 
       {showModal && (
