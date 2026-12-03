@@ -648,31 +648,36 @@ function provisionInternalPortalUser({ email, tempPassword, role, employeeNumber
   if (!normalizedEmail || !normalizedEmail.includes('@')) {
     throw new Error('A valid email address is required');
   }
+  // Never provision portal access for an arbitrary external address via domain-email tooling.
+  if (!isFleetCoDomainEmail(normalizedEmail)) {
+    throw new Error(`Portal access from domain email tools must use @${FLEETCO_EMAIL_DOMAIN} addresses`);
+  }
   const internalRoles = ['executive', 'fleet_manager', 'fleet_coordinator'];
   if (!internalRoles.includes(role)) {
     throw new Error('Portal role must be executive, fleet_manager, or fleet_coordinator');
   }
 
-  let existing = getUserRowByEmail(normalizedEmail);
-  if (!existing) {
-    const hash = bcrypt.hashSync(tempPassword, 10);
-    createUser({
-      email: normalizedEmail,
-      passwordHash: hash,
-      role,
-      customerId: null,
-      employeeNumber,
-      fullName,
-    });
-  } else {
-    updateUser(existing.id, {
-      role,
-      customer_id: null,
-      employee_number: employeeNumber,
-      password_hash: bcrypt.hashSync(tempPassword, 10),
-      ...(fullName ? { full_name: fullName } : {}),
-    });
+  const existing = getUserRowByEmail(normalizedEmail);
+  if (existing) {
+    // Refuse takeover: never reset password/role on an existing account from this path
+    // (including master owner / executive / any staff login).
+    if (isMasterOwnerEmail(existing.email) || existing.role === 'owner') {
+      throw new Error('Cannot overwrite the master owner account');
+    }
+    throw new Error(
+      `A portal account already exists for ${normalizedEmail}. Link the existing user instead of resetting credentials.`
+    );
   }
+
+  const hash = bcrypt.hashSync(tempPassword, 10);
+  createUser({
+    email: normalizedEmail,
+    passwordHash: hash,
+    role,
+    customerId: null,
+    employeeNumber,
+    fullName,
+  });
 
   createEntity('PendingAccount', {
     email: normalizedEmail,
@@ -923,13 +928,15 @@ function createDomainEmail(body, user) {
     if (!internalRoles.includes(portalRole)) {
       throw new Error('Portal role must be executive, fleet_manager, or fleet_coordinator');
     }
-    // Prefer an explicit full email from the form when provided; Google Workspace is managed outside the portal.
-    const portalEmail = (rawEmail && String(rawEmail).includes('@'))
-      ? String(rawEmail).trim().toLowerCase()
-      : email;
+    if (existingUser) {
+      throw new Error(
+        `Portal account already exists for ${email}. Pass linkExistingUserId to attach the mailbox, or leave createPortalAccess false.`
+      );
+    }
+    // Always provision with the normalized company domain email — never a raw caller-supplied address.
     provisionInternalPortalUser(
       {
-        email: portalEmail,
+        email,
         tempPassword,
         role: portalRole,
         employeeNumber,
@@ -940,6 +947,9 @@ function createDomainEmail(body, user) {
     linkedUserId = findUserByEmail(email)?.id || linkedUserId;
     portalMessage = ` Portal login created (${portalRole}).`;
   } else if (linkedExisting) {
+    if (isMasterOwnerEmail(linkedExisting.email) || linkedExisting.role === 'owner') {
+      throw new Error('Cannot rebind the master owner account to a new domain mailbox');
+    }
     updateUser(linkedExisting.id, { email });
     linkedUserId = linkedExisting.id;
     portalMessage = ` Linked to existing portal account (login email updated to ${email}).`;
