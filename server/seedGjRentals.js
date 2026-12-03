@@ -61,12 +61,15 @@ function daysAgo(n) {
 function ensureDemoUser(spec, password) {
   const existing = findUserByEmail(spec.email);
   if (existing) {
-    updateUser(existing.id, {
+    const patch = {
       full_name: spec.fullName,
       role: spec.role,
       ...(spec.customerId ? { customer_id: spec.customerId } : {}),
       ...(spec.sidebarModules ? { sidebar_modules: spec.sidebarModules } : {}),
-    });
+    };
+    // Keep temp demo logins in sync with the sandbox password when available.
+    if (password) patch.password_hash = bcrypt.hashSync(password, 10);
+    updateUser(existing.id, patch);
     return findUserByEmail(spec.email);
   }
   if (!password) {

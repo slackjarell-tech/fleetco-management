@@ -177,6 +177,16 @@ const auth = {
     return result;
   },
 
+  /** GJ Rentals sandbox — one-click temp tenant / property manager login (no password in UI). */
+  async demoLogin(role) {
+    const result = await apiFetch('/auth/demo-login', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    });
+    if (result.access_token) setToken(result.access_token);
+    return result;
+  },
+
   async register({ email, password }) {
     return apiFetch('/auth/register', {
       method: 'POST',

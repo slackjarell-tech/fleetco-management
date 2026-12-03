@@ -49,7 +49,12 @@ export default function Login() {
             <p className="text-[var(--gj-ink)]/60 text-sm mb-8 font-body">Property managers and maintenance techs.</p>
 
             <div className="bg-white/90 border border-[var(--gj-ink)]/10 rounded-sm p-6 sm:p-8">
-              <PortalLoginForm variant="light" submitLabel="Sign in" />
+              <PortalLoginForm
+                variant="light"
+                submitLabel="Sign in"
+                demoRole="property_manager"
+                demoLabel="Temp login as property manager"
+              />
             </div>
 
             <p className="text-center text-sm text-[var(--gj-ink)]/55 mt-6">

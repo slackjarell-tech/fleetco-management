@@ -60,7 +60,13 @@ export default function DriverLogin() {
             <p className="text-[var(--gj-ink)]/60 text-sm mb-8">Residents — work orders, messages, and unit activity.</p>
 
             <div className="bg-white/90 border border-[var(--gj-ink)]/10 rounded-sm p-6 sm:p-8">
-              <PortalLoginForm variant="light" submitLabel="Sign in as resident" driverMode />
+              <PortalLoginForm
+                variant="light"
+                submitLabel="Sign in as resident"
+                driverMode
+                demoRole="tenant"
+                demoLabel="Temp login as tenant"
+              />
             </div>
 
             <p className="text-center text-sm text-[var(--gj-ink)]/55 mt-6">

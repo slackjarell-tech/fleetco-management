@@ -27,12 +27,21 @@ export async function completePortalLogin(email, password, options = {}) {
   return result;
 }
 
+export async function completeDemoLogin(role, options = {}) {
+  const result = await api.auth.demoLogin(role);
+  window.location.href = resolveLoginDestination(result, options);
+  return result;
+}
+
 export default function PortalLoginForm({
   variant = 'dark',
   compact = false,
   showForgotLink = true,
   submitLabel = 'Sign In to Portal',
   driverMode = false,
+  /** When set, shows a one-click sandbox demo button (`property_manager` | `tenant`). */
+  demoRole = null,
+  demoLabel = 'Try temp demo login',
   onSuccess,
 }) {
   const [email, setEmail] = useState('');
@@ -40,6 +49,7 @@ export default function PortalLoginForm({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
 
   const isDark = variant === 'dark';
   const isHero = variant === 'hero';
@@ -66,11 +76,52 @@ export default function PortalLoginForm({
     }
   };
 
+  const handleDemoLogin = async () => {
+    if (!demoRole) return;
+    setError('');
+    setDemoLoading(true);
+    try {
+      const result = await completeDemoLogin(demoRole, { driverMode });
+      onSuccess?.(result);
+    } catch (err) {
+      setError(err?.data?.error || err?.message || 'Demo login is unavailable right now.');
+    } finally {
+      setDemoLoading(false);
+    }
+  };
+
   return (
     <form onSubmit={handleSubmit} className={compact ? 'space-y-3' : 'space-y-4'}>
       {error && (
         <div className={`p-3 rounded-lg text-sm ${isDark || isHero ? 'bg-red-900/30 border border-red-800/50 text-red-400' : 'bg-red-50 border border-red-200 text-red-700'}`}>
           {error}
+        </div>
+      )}
+      {demoRole && (
+        <div className={`rounded-sm border p-3 ${isDark || isHero ? 'border-white/15 bg-white/5' : 'border-[var(--gj-ink)]/10 bg-[var(--gj-mist)]'}`}>
+          <p className={`text-xs mb-2 ${isDark || isHero ? 'text-slate-300' : 'text-[var(--gj-ink)]/60'}`}>
+            Temporary demo access — no password needed.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className={`w-full font-semibold ${
+              isDark || isHero
+                ? 'border-white/30 text-white hover:bg-white/10'
+                : 'border-[var(--gj-brass)] text-[var(--gj-ink)] hover:bg-[var(--gj-glow)]/20'
+            }`}
+            disabled={loading || demoLoading}
+            onClick={handleDemoLogin}
+          >
+            {demoLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Starting demo...
+              </>
+            ) : (
+              demoLabel
+            )}
+          </Button>
         </div>
       )}
 
