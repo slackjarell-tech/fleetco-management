@@ -328,10 +328,12 @@ app.use(authMiddleware);
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
 /**
- * Private GJ Rentals demo one-click — enabled when sandbox flags are on
- * (dev / Try Live / start:sandbox). Issues a session for a seeded demo role.
+ * Local Try Live only (`npm run dev` / `dev:server`).
+ * Publish `npm start` sets NODE_ENV=production and ALLOW_SANDBOX_ONE_CLICK=false.
+ * Never issue passwordless sessions in production.
  */
 function sandboxOneClickEnabled() {
+  if (process.env.NODE_ENV === 'production') return false;
   return (
     process.env.ALLOW_SANDBOX_ONE_CLICK === 'true'
     && process.env.GJ_RENTALS_SANDBOX === 'true'
@@ -341,7 +343,7 @@ function sandboxOneClickEnabled() {
 
 app.post('/api/auth/sandbox-enter', async (req, res) => {
   if (!sandboxOneClickEnabled()) {
-    return res.status(403).json({ error: 'Sandbox one-click is disabled outside the GJ Rentals sandbox.' });
+    return res.status(403).json({ error: 'Sandbox one-click is disabled. Sign in with email and password.' });
   }
   const roleKey = String(req.body?.role || '').trim().toLowerCase();
   const ROLE_EMAILS = {
@@ -349,7 +351,6 @@ app.post('/api/auth/sandbox-enter', async (req, res) => {
     landlord: 'landlord@gmail.com',
     tech: 'tech@demo.gjrentials.com',
     tenant: 'tenant@gmail.com',
-    master: 'slackjarell@gmail.com',
   };
   const email = ROLE_EMAILS[roleKey];
   if (!email) {

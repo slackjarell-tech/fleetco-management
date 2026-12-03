@@ -7,8 +7,12 @@ import NavBar from '@/components/home/NavBar';
 import PageMeta from '@/components/home/PageMeta';
 import SandboxDemoEntry from '@/components/auth/SandboxDemoEntry';
 import { HOME_IMAGES } from '@/lib/homeImages';
+import { useAuth } from '@/lib/AuthContext';
 
 export default function Home() {
+  const { appPublicSettings } = useAuth();
+  const sandboxDemo = Boolean(appPublicSettings?.public_settings?.sandbox_demo);
+
   return (
     <div className="min-h-screen bg-[var(--gj-mist)] font-body text-[var(--gj-ink)] overflow-x-hidden">
       <PageMeta
@@ -81,17 +85,36 @@ export default function Home() {
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
           >
-            Your home, one click away
+            {sandboxDemo ? 'Your home, one click away' : 'Your home portal'}
           </motion.h2>
           <p className="text-white/90 text-lg leading-relaxed mb-8 max-w-md mx-auto">
-            Private demo — tap a button to open tenant or landlord.
+            {sandboxDemo
+              ? 'Private demo — tap a button to open tenant or landlord.'
+              : 'Sign in with email and password to open a portal.'}
           </p>
-          <SandboxDemoEntry
-            tone="dark"
-            roles={['tenant', 'property_manager']}
-            heading=""
-            className="max-w-sm mx-auto"
-          />
+          {sandboxDemo ? (
+            <SandboxDemoEntry
+              tone="dark"
+              roles={['tenant', 'property_manager']}
+              heading=""
+              className="max-w-sm mx-auto"
+            />
+          ) : (
+            <div className="flex flex-col gap-2.5 max-w-sm mx-auto">
+              <Link
+                to="/driver/login"
+                className="inline-flex items-center justify-center font-semibold px-6 py-3.5 rounded-full bg-[var(--gj-glow)] hover:bg-white text-[var(--gj-ink)] transition-colors"
+              >
+                Tenant portal
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center font-semibold px-6 py-3.5 rounded-full border-2 border-white/70 hover:border-white hover:bg-white/10 text-white transition-colors"
+              >
+                Landlord / Property manager
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 
