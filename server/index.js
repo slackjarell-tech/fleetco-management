@@ -327,11 +327,16 @@ app.use(authMiddleware);
 
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
-/** Sandbox-only one-click demo logins for GJ Rentals temp tenant / property manager. */
+/**
+ * Explicit GJ Rentals sandbox gate for passwordless temp demos.
+ * Requires ALLOW_DEMO_LOGIN + GJ_RENTALS_SANDBOX + PRODUCT_BRAND=gj-rentals —
+ * never enabled by a generic production start alone.
+ */
 function demoSandboxEnabled() {
   return (
-    process.env.ALLOW_GENERATED_DEMO_PASSWORDS === 'true'
-    || (process.env.PRODUCT_BRAND === 'gj-rentals' && process.env.SEED_DEMO_DATA === 'true')
+    process.env.ALLOW_DEMO_LOGIN === 'true'
+    && process.env.GJ_RENTALS_SANDBOX === 'true'
+    && process.env.PRODUCT_BRAND === 'gj-rentals'
   );
 }
 
@@ -1712,7 +1717,12 @@ app.post('/api/entities/:type', requireAuth, async (req, res) => {
     if (!sanitized.ok) return res.status(sanitized.status).json({ error: sanitized.error });
     body = sanitized.data;
   }
-  let payload = stampEntityForCreate(type, body, ctx);
+  let payload;
+  try {
+    payload = stampEntityForCreate(type, body, ctx);
+  } catch (err) {
+    return res.status(err.status || 403).json({ error: err.message });
+  }
   if (type === 'Customer') {
     payload = stampCustomerNumber({
       driver_dual_camera_enabled: true,

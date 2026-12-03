@@ -249,10 +249,30 @@ export function assertEntityAccess(type, item, ctx, scopeIndex) {
   return true;
 }
 
-/** Stamp customer_id on creates when internal staff work inside a customer view. */
-export function stampEntityForCreate(type, data, ctx) {
+/**
+ * Lock creates to the active customer scope.
+ * Portal / impersonation contexts cannot write another tenant's customer_id.
+ */
+export function enforceCreateCustomerScope(data, ctx) {
   if (!ctx?.customerId || !data || typeof data !== 'object') return data;
   const next = { ...data };
+  if (next.customer_id && next.customer_id !== ctx.customerId) {
+    const err = new Error('Cannot create records for another organization');
+    err.status = 403;
+    throw err;
+  }
+  if (next.assigned_customer_id && next.assigned_customer_id !== ctx.customerId) {
+    const err = new Error('Cannot assign records to another organization');
+    err.status = 403;
+    throw err;
+  }
+  return next;
+}
+
+/** Stamp customer_id on creates when working inside a customer scope. Always force the scoped id. */
+export function stampEntityForCreate(type, data, ctx) {
+  if (!ctx?.customerId || !data || typeof data !== 'object') return data;
+  const next = enforceCreateCustomerScope({ ...data }, ctx);
 
   const customerFieldTypes = new Set([
     'Load',
@@ -273,21 +293,18 @@ export function stampEntityForCreate(type, data, ctx) {
     'JobPosting',
     'JobApplication',
     'WorkOrder',
+    'Vehicle',
+    'VehicleAccessory',
+    'DriverDocument',
+    'FuelLog',
+    'Inspection',
+    'IncidentReport',
   ]);
 
-  if (type === 'Vehicle' && !next.customer_id && !next.assigned_customer_id) {
+  if (type === 'Vehicle') {
     next.customer_id = ctx.customerId;
-  }
-
-  if (type === 'VehicleAccessory' && !next.customer_id) {
-    next.customer_id = ctx.customerId;
-  }
-
-  if (type === 'DriverDocument' && !next.customer_id) {
-    next.customer_id = ctx.customerId;
-  }
-
-  if (customerFieldTypes.has(type) && !next.customer_id) {
+    if (next.assigned_customer_id) next.assigned_customer_id = ctx.customerId;
+  } else if (customerFieldTypes.has(type) || Object.prototype.hasOwnProperty.call(next, 'customer_id')) {
     next.customer_id = ctx.customerId;
   }
 

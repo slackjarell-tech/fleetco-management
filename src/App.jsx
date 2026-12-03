@@ -64,13 +64,9 @@ import ServiceTemplates from './pages/ServiceTemplates';
 import VehiclePartsResearch from './pages/VehiclePartsResearch';
 import ModulePreferences from './pages/ModulePreferences';
 import NotificationPreferences from './pages/NotificationPreferences';
-import Advertisement from './pages/Advertisement';
-import MarketingGallery from './pages/MarketingGallery';
-import CompetitiveAnalysis from './pages/CompetitiveAnalysis';
 import Revan from './pages/Revan';
 import SubscriptionBilling from './pages/SubscriptionBilling';
 import FleetCoPayroll from './pages/FleetCoPayroll';
-import SltMarketingHub from './pages/SltMarketingHub';
 import SltBillingHub from './pages/SltBillingHub';
 import EldPortal from './pages/EldPortal';
 import HiringHub from './pages/HiringHub';
@@ -196,11 +192,11 @@ const AuthenticatedApp = () => {
           <Route path="service-templates" element={<ServiceTemplates />} />
           <Route path="module-preferences" element={<ModulePreferences />} />
           <Route path="notification-preferences" element={<NotificationPreferences />} />
-          <Route path="advertisement" element={<Advertisement />} />
-          <Route path="marketing-gallery" element={<MarketingGallery />} />
-          <Route path="competitive-analysis" element={<CompetitiveAnalysis />} />
+          <Route path="advertisement" element={<Navigate to="/portal" replace />} />
+          <Route path="marketing-gallery" element={<Navigate to="/portal" replace />} />
+          <Route path="competitive-analysis" element={<Navigate to="/portal" replace />} />
           <Route path="revan" element={<Revan />} />
-          <Route path="slt-marketing" element={<SltMarketingHub />} />
+          <Route path="slt-marketing" element={<Navigate to="/portal" replace />} />
           <Route path="hiring" element={<HiringHub />} />
           <Route path="broker-applications" element={<BrokerApplications />} />
           <Route path="slt-billing" element={<SltBillingHub />} />
